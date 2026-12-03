@@ -235,3 +235,65 @@ describe('cross-user id matrix', () => {
     }
   });
 });
+
+describe('legacy foreign references on CLI reads', () => {
+  test('Keeps owned goal rows while omitting legacy foreign references from CLI reads', async () => {
+    const userA = await g.seedUser('Alice', 'alice@example.com');
+    const userB = await g.seedUser('Bob', 'bob@example.com');
+    const sessionA = await g.login(userA);
+    const sessionB = await g.login(userB);
+
+    const quarterlyA = await g.seedQuarterlyGoal(sessionA.handle, {
+      title: 'A quarterly',
+      year: 2026,
+      quarter: 3,
+    });
+    const quarterlyB = await g.seedQuarterlyGoal(sessionB.handle, {
+      title: 'B quarterly',
+      year: 2026,
+      quarter: 3,
+    });
+    const weeklyA = await g.seedWeeklyGoal(sessionA.handle, {
+      title: 'A weekly',
+      parentId: quarterlyA,
+      week: 30,
+    });
+    // Legacy row: an owned weekly goal whose stored parent belongs to another account.
+    await g.t.run((ctx) => ctx.db.patch('goals', weeklyA, { parentId: quarterlyB }));
+
+    const domainB = await g.seedDomain(sessionB.handle, 'B domain');
+    const adhocA = await g.seedAdhocGoal(sessionA.handle, {
+      title: 'A adhoc',
+      year: 2026,
+      week: 30,
+    });
+    // Legacy row: an owned adhoc goal whose stored domain belongs to another account.
+    await g.t.run((ctx) => ctx.db.patch('goals', adhocA, { domainId: domainB }));
+
+    const detail = await g.call(sessionA.token, 'goal.get', { id: weeklyA });
+    expect(detail.status).toBe(200);
+    expect(detail.json.data).toMatchObject({ id: weeklyA, scope: 'weekly', title: 'A weekly' });
+    expect(detail.json.data).not.toHaveProperty('parentId');
+    expect(detail.json.data).not.toHaveProperty('parentTitle');
+
+    const adhocRow = (items: { id: string }[]) => items.find((item) => item.id === adhocA);
+
+    const yearOnly = await g.call(sessionA.token, 'goal.list', { scope: 'adhoc', year: 2026 });
+    expect(yearOnly.status).toBe(200);
+    const yearRow = adhocRow(yearOnly.json.data.items);
+    expect(yearRow).toMatchObject({ id: adhocA, scope: 'adhoc', title: 'A adhoc' });
+    expect(yearRow).not.toHaveProperty('domainId');
+    expect(yearRow).not.toHaveProperty('domainName');
+
+    const withWeek = await g.call(sessionA.token, 'goal.list', {
+      scope: 'adhoc',
+      year: 2026,
+      week: 30,
+    });
+    expect(withWeek.status).toBe(200);
+    const weekRow = adhocRow(withWeek.json.data.items);
+    expect(weekRow).toMatchObject({ id: adhocA, scope: 'adhoc', title: 'A adhoc' });
+    expect(weekRow).not.toHaveProperty('domainId');
+    expect(weekRow).not.toHaveProperty('domainName');
+  });
+});
