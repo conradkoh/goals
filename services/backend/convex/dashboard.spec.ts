@@ -500,27 +500,26 @@ describe('dashboard', () => {
       ).rejects.toMatchObject({ data: { code: 'RESOURCE_IN_USE' } });
     });
 
-    test('rejects assigning a domain that was deleted before the assignment', async () => {
+    test('keeps a legacy foreign domain stored on the goal when the domainId is omitted', async () => {
       const t = convexTest(schema);
       const sessionA = await createTestSession(t);
+      const sessionB = await createTestSession(t);
       const quarter = await createQuarterly(t, sessionA, 'A quarter');
-      const doomed = await deletedDomain(t, sessionA);
+      const foreignDomain = await createDomain(t, sessionB, 'B domain');
+      // Legacy link: an owned goal that already stores another account's domain.
+      await seedGoalFields(t, quarter, { domainId: foreignDomain });
 
-      const before = await goalTables(t);
       await expect(
         t.mutation(api.dashboard[mutationName], {
           sessionId: sessionA,
           goalId: quarter,
           title: 'Renamed',
-          domainId: doomed,
         })
-      ).rejects.toMatchObject({
-        data: {
-          code: 'NOT_FOUND',
-          message: 'Domain not found or you do not have permission to use it',
-        },
+      ).resolves.toBe(quarter);
+      expect(await t.run((ctx) => ctx.db.get('goals', quarter))).toMatchObject({
+        title: 'Renamed',
+        domainId: foreignDomain,
       });
-      expect(await goalTables(t)).toEqual(before);
     });
   });
 
