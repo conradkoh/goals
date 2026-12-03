@@ -3,7 +3,7 @@ import { UsageError } from './errors.js';
 export interface Endpoints {
   /** Webapp origin used to build the browser approval URL, e.g. https://goals.example.com */
   webappUrl: string;
-  /** Convex HTTP-actions origin (the `.convex.site` URL), e.g. https://example-123.convex.site */
+  /** Goals HTTP-actions origin on Convex, e.g. https://goals-site.duskfare.com; self-hosted deployments pass their `.convex.site` URL. */
   convexUrl: string;
 }
 
@@ -12,7 +12,7 @@ export interface Endpoints {
 // fallow-ignore-next-line unused-export
 export const DEFAULT_ENDPOINTS: Endpoints = {
   webappUrl: 'https://goals-ten.vercel.app',
-  convexUrl: 'https://fine-buffalo-516.convex.site',
+  convexUrl: 'https://goals-site.duskfare.com',
 };
 
 const WEBAPP_EXAMPLE = 'https://goals.example.com';

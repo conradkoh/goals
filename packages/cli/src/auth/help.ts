@@ -26,7 +26,7 @@ export const authHelp: CommandFamilyHelp = {
         {
           syntax: '--convex-url <url>',
           description:
-            'Override the Goals HTTP origin, the .convex.site URL (default: https://fine-buffalo-516.convex.site). Pass together with --webapp-url.',
+            'Override the Goals HTTP origin (default: https://goals-site.duskfare.com). Pass together with --webapp-url.',
         },
       ],
       examples: [

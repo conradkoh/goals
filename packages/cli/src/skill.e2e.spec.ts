@@ -218,9 +218,7 @@ describe('built goals cli', () => {
 
       expect(result.code).toBe(0);
       expect(backend.requests[0]?.method).toBe('POST');
-      expect(backend.requests[0]?.url).toBe(
-        'https://fine-buffalo-516.convex.site/cli/auth/requests'
-      );
+      expect(backend.requests[0]?.url).toBe('https://goals-site.duskfare.com/cli/auth/requests');
       expect(result.stderr).toContain('Open https://goals-ten.vercel.app/cli/authorize?request=');
     } finally {
       harness.cleanup();

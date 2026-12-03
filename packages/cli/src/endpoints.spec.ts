@@ -53,7 +53,7 @@ describe('resolveEndpoints', () => {
   it('uses the production defaults when neither flag is given', () => {
     expect(resolveEndpoints({})).toEqual({
       webappUrl: 'https://goals-ten.vercel.app',
-      convexUrl: 'https://fine-buffalo-516.convex.site',
+      convexUrl: 'https://goals-site.duskfare.com',
     });
   });
 
