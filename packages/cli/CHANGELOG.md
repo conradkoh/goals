@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.2 - 2026-12-03
+
+### Fixed
+
+- `goals auth login` with no flags no longer fails with `HTTP 404`. The default Goals HTTP origin now points at the live production deployment, `https://fine-buffalo-516.convex.site`, instead of a deleted one. Upgrade with `npm i -g goals-cli@latest`; `--webapp-url` with `--convex-url` still works for self-hosted deployments.
+
 ## 1.3.1 - 2026-11-20
 
 ### Changed
