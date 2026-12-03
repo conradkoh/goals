@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.7 - 2026-12-03
+
+### Fixed
+
+- `goals goal list` no longer shows a linked parent or domain id that the account does not own, for `--initiative` and for weekly and daily lists. `goals initiative get` applies the same rule. Owned links, the order of the rows and the truncation note are unchanged.
+- The empty-list note suggests `goals auth status --as=<label>`. The space form read a label that starts with a dash, such as `--help`, as a missing value, so the suggested command failed.
+- Recipe f in the bundled skill reference passes one explicit `--week`, taken from the parent's quarter, to both its weekly and daily commands, instead of the implicit current week.
+
+Upgrade with `npm i -g goals-cli@latest`.
+
 ## 1.3.6 - 2026-12-03
 
 ### Fixed
