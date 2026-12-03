@@ -166,10 +166,10 @@ describe('goals cli dispatch', () => {
     expect(result.code).toBe(0);
     expect(backend.requests[0]?.method).toBe('POST');
     expect(backend.requests[0]?.url).toBe('https://goals-site.duskfare.com/cli/auth/requests');
-    expect(result.stderr).toContain('Open https://goals-ten.vercel.app/cli/authorize?request=');
+    expect(result.stderr).toContain('Open https://goals.duskfare.com/cli/authorize?request=');
     const store = JSON.parse(readFileSync(harness.credentialsPath, 'utf8')) as CredentialsFile;
     expect(store.accounts).toHaveLength(1);
-    expect(store.accounts[0]?.webappUrl).toBe('https://goals-ten.vercel.app');
+    expect(store.accounts[0]?.webappUrl).toBe('https://goals.duskfare.com');
     expect(store.accounts[0]?.convexUrl).toBe('https://goals-site.duskfare.com');
   });
 

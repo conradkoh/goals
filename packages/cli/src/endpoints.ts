@@ -11,7 +11,7 @@ export interface Endpoints {
 // Asserted by endpoints.spec.ts and through the login flow in cli.spec.ts.
 // fallow-ignore-next-line unused-export
 export const DEFAULT_ENDPOINTS: Endpoints = {
-  webappUrl: 'https://goals-ten.vercel.app',
+  webappUrl: 'https://goals.duskfare.com',
   convexUrl: 'https://goals-site.duskfare.com',
 };
 

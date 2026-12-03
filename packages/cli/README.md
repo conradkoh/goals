@@ -1,6 +1,6 @@
 # goals-cli
 
-Command-line access to your [Goals](https://goals-ten.vercel.app) app data. Read and manage
+Command-line access to your [Goals](https://goals.duskfare.com) app data. Read and manage
 quarterly, weekly, daily and adhoc goals, list initiatives, and export the same markdown
 summary the webapp produces.
 

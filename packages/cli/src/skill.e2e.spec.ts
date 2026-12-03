@@ -219,7 +219,7 @@ describe('built goals cli', () => {
       expect(result.code).toBe(0);
       expect(backend.requests[0]?.method).toBe('POST');
       expect(backend.requests[0]?.url).toBe('https://goals-site.duskfare.com/cli/auth/requests');
-      expect(result.stderr).toContain('Open https://goals-ten.vercel.app/cli/authorize?request=');
+      expect(result.stderr).toContain('Open https://goals.duskfare.com/cli/authorize?request=');
     } finally {
       harness.cleanup();
     }

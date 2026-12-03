@@ -21,7 +21,7 @@ export const authHelp: CommandFamilyHelp = {
         {
           syntax: '--webapp-url <url>',
           description:
-            'Override the webapp origin used for browser approval (default: https://goals-ten.vercel.app). Pass together with --convex-url.',
+            'Override the webapp origin used for browser approval (default: https://goals.duskfare.com). Pass together with --convex-url.',
         },
         {
           syntax: '--convex-url <url>',
