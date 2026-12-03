@@ -165,12 +165,12 @@ describe('goals cli dispatch', () => {
 
     expect(result.code).toBe(0);
     expect(backend.requests[0]?.method).toBe('POST');
-    expect(backend.requests[0]?.url).toBe('https://happy-otter-123.convex.site/cli/auth/requests');
+    expect(backend.requests[0]?.url).toBe('https://fine-buffalo-516.convex.site/cli/auth/requests');
     expect(result.stderr).toContain('Open https://goals-ten.vercel.app/cli/authorize?request=');
     const store = JSON.parse(readFileSync(harness.credentialsPath, 'utf8')) as CredentialsFile;
     expect(store.accounts).toHaveLength(1);
     expect(store.accounts[0]?.webappUrl).toBe('https://goals-ten.vercel.app');
-    expect(store.accounts[0]?.convexUrl).toBe('https://happy-otter-123.convex.site');
+    expect(store.accounts[0]?.convexUrl).toBe('https://fine-buffalo-516.convex.site');
   });
 
   it('reports a missing login without creating a file', async () => {

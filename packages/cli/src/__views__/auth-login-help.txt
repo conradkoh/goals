@@ -6,7 +6,7 @@ Options:
   --name <label>      Name this identity (default: the environment qualifier, else "default").
   --env <qualifier>   Environment qualifier such as "dev"; shown in status and list.
   --webapp-url <url>  Override the webapp origin used for browser approval (default: https://goals-ten.vercel.app). Pass together with --convex-url.
-  --convex-url <url>  Override the Goals HTTP origin, the .convex.site URL (default: https://happy-otter-123.convex.site). Pass together with --webapp-url.
+  --convex-url <url>  Override the Goals HTTP origin, the .convex.site URL (default: https://fine-buffalo-516.convex.site). Pass together with --webapp-url.
 
 Examples:
   goals auth login

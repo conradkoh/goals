@@ -12,7 +12,7 @@ export interface Endpoints {
 // fallow-ignore-next-line unused-export
 export const DEFAULT_ENDPOINTS: Endpoints = {
   webappUrl: 'https://goals-ten.vercel.app',
-  convexUrl: 'https://happy-otter-123.convex.site',
+  convexUrl: 'https://fine-buffalo-516.convex.site',
 };
 
 const WEBAPP_EXAMPLE = 'https://goals.example.com';
