@@ -545,6 +545,41 @@ export const getAdhocGoalsForWeek = query({
 });
 
 /**
+ * Attaches domain metadata to adhoc goal rows, projecting only domains the caller owns.
+ *
+ * A missing domain and a foreign domain are treated alike: both omit `domainId` and `domain`,
+ * so the response never reveals another account's domain. Row order and membership are kept.
+ * Each distinct domain is read once, regardless of how many rows reference it.
+ *
+ * @param ctx - Convex query context
+ * @param userId - The caller whose domains may be projected
+ * @param goals - Adhoc goal rows, already filtered to the caller's own goals
+ * @returns The same rows in the same order, each with its owned domain when accessible
+ */
+async function projectAdhocGoalDomains(
+  ctx: QueryCtx,
+  userId: Id<'users'>,
+  goals: Doc<'goals'>[]
+): Promise<(Doc<'goals'> & { domain?: Doc<'domains'> })[]> {
+  const domainIds = [
+    ...new Set(
+      goals.map((goal) => goal.domainId).filter((id): id is Id<'domains'> => id !== undefined)
+    ),
+  ];
+  const domains = await Promise.all(domainIds.map((id) => ctx.db.get('domains', id)));
+  const ownedDomains = new Map(
+    domains
+      .filter((domain): domain is Doc<'domains'> => domain?.userId === userId)
+      .map((domain) => [domain._id, domain])
+  );
+
+  return goals.map((goal) => {
+    const domain = goal.domainId === undefined ? undefined : ownedDomains.get(goal.domainId);
+    return { ...goal, domainId: domain?._id, domain };
+  });
+}
+
+/**
  * Retrieves adhoc goals for a specific week as a flat list (for backward compatibility).
  */
 export const getAdhocGoalsForWeekFlat = query({
@@ -566,23 +601,7 @@ export const getAdhocGoalsForWeekFlat = query({
       )
       .collect();
 
-    // Get domain information for goals that have domains
-    const domainIds = [
-      ...new Set(adhocGoals.map((goal) => goal.domainId).filter(Boolean) as Id<'domains'>[]),
-    ];
-    const domains = await Promise.all(domainIds.map((id) => ctx.db.get('domains', id)));
-    const domainMap = new Map(
-      domains.filter((d): d is Doc<'domains'> => d !== null).map((domain) => [domain._id, domain])
-    );
-
-    // Combine goals with domain information (flat list)
-    return adhocGoals.map((goal) => {
-      const effectiveDomainId = goal.domainId;
-      return {
-        ...goal,
-        domain: effectiveDomainId ? domainMap.get(effectiveDomainId) : undefined,
-      };
-    });
+    return projectAdhocGoalDomains(ctx, userId, adhocGoals);
   },
 });
 
@@ -669,24 +688,7 @@ export const getAllAdhocGoals = query({
 
     const adhocGoals = allGoals.filter((goal) => goal.adhoc !== undefined);
 
-    // Get domain information for goals that have domains
-    // Read from goal.domainId (stored at root level)
-    const domainIds = [
-      ...new Set(adhocGoals.map((goal) => goal.domainId).filter(Boolean) as Id<'domains'>[]),
-    ];
-    const domains = await Promise.all(domainIds.map((id) => ctx.db.get('domains', id)));
-    const domainMap = new Map(
-      domains.filter((d): d is Doc<'domains'> => d !== null).map((domain) => [domain._id, domain])
-    );
-
-    // Combine goals with domain information
-    return adhocGoals.map((goal) => {
-      const effectiveDomainId = goal.domainId;
-      return {
-        ...goal,
-        domain: effectiveDomainId ? domainMap.get(effectiveDomainId) : undefined,
-      };
-    });
+    return projectAdhocGoalDomains(ctx, userId, adhocGoals);
   },
 });
 
