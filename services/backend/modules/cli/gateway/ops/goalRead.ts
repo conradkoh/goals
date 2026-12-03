@@ -6,7 +6,7 @@ import type {
 } from '@workspace/shared/utilities/cli-contract';
 import { z } from 'zod';
 
-import { api } from '../../../../convex/_generated/api';
+import { api, internal } from '../../../../convex/_generated/api';
 import type { Doc } from '../../../../convex/_generated/dataModel';
 import type { GoalWithDetailsAndChildren } from '../../../../src/usecase/getWeekDetails';
 import { CLI_LIST_DEFAULT_LIMIT, CLI_LIST_MAX_LIMIT } from '../../constants';
@@ -169,12 +169,70 @@ async function listAdhoc(o: OpCtx, args: CliOpMap['goal.list']['args']): Promise
     .map((goal) => goalToRow(goal, { domainName: goal.domain?.name }));
 }
 
-/** Owned rows for one `goal.list` request. */
-async function listRows(o: OpCtx, args: CliOpMap['goal.list']['args']): Promise<CliGoalRow[]> {
-  if (args.initiativeId !== undefined) return listByInitiative(o, args, args.initiativeId);
-  if (args.scope === 'quarterly') return listQuarterly(o, args);
-  if (args.scope === 'adhoc') return listAdhoc(o, args);
-  return listWeek(o, args);
+/** Distinct parent and domain ids that the rows of one page link to. */
+function linkedIds(rows: CliGoalRow[]): { parentIds: string[]; domainIds: string[] } {
+  const parentIds = new Set<string>();
+  const domainIds = new Set<string>();
+  for (const row of rows) {
+    if (row.parentId !== undefined) parentIds.add(row.parentId);
+    if (row.domainId !== undefined) domainIds.add(row.domainId);
+  }
+  return { parentIds: [...parentIds], domainIds: [...domainIds] };
+}
+
+/** Keeps a linked id only when the caller owns it; `undefined` drops the field. */
+function keepOwned(id: string | undefined, owned: Set<string>): string | undefined {
+  return id !== undefined && owned.has(id) ? id : undefined;
+}
+
+/**
+ * Blanks every parent and domain id on a bounded page that the caller does not own.
+ *
+ * Runs after the page bound, so only displayed rows are checked, and makes at most one Convex
+ * query for the distinct ids on the page. A page without any linked ids returns before that query.
+ * An omitted field means "not visible to this caller": the key is absent, never `null`. Lookup
+ * errors propagate, so an unchecked page is never serialized.
+ */
+export async function maskGoalListReferences(
+  o: OpCtx,
+  page: CliList<CliGoalRow>
+): Promise<CliList<CliGoalRow>> {
+  const linked = linkedIds(page.items);
+  if (linked.parentIds.length === 0 && linked.domainIds.length === 0) return page;
+
+  const owned = await o.ctx.runQuery(internal.cli.ops.getOwnedGoalListReferences, {
+    userId: o.userId,
+    ...linked,
+  });
+  const ownedParents = new Set<string>(owned.parentIds);
+  const ownedDomains = new Set<string>(owned.domainIds);
+  return {
+    ...page,
+    items: page.items.map((row) =>
+      compact<CliGoalRow>({
+        ...row,
+        parentId: keepOwned(row.parentId, ownedParents),
+        domainId: keepOwned(row.domainId, ownedDomains),
+      })
+    ),
+  };
+}
+
+/**
+ * Bounded owned rows for one `goal.list` request. Only the branches whose rows carry a stored
+ * parent or domain id (initiative-filtered and weekly/daily) pass through the masking step.
+ */
+async function listRows(
+  o: OpCtx,
+  args: CliOpMap['goal.list']['args']
+): Promise<CliList<CliGoalRow>> {
+  if (args.initiativeId !== undefined) {
+    const page = boundList(await listByInitiative(o, args, args.initiativeId), args.limit);
+    return maskGoalListReferences(o, page);
+  }
+  if (args.scope === 'quarterly') return boundList(await listQuarterly(o, args), args.limit);
+  if (args.scope === 'adhoc') return boundList(await listAdhoc(o, args), args.limit);
+  return maskGoalListReferences(o, boundList(await listWeek(o, args), args.limit));
 }
 
 /** `goal.list` — bounded list of the credential owner's goals in one scope. */
@@ -189,7 +247,7 @@ export const goalListOp: CliOpImpl<'goal.list'> = {
   }),
   async run(o, args): Promise<CliOpMap['goal.list']['result']> {
     assertListArgs(args);
-    return boundList(await listRows(o, args), args.limit);
+    return listRows(o, args);
   },
 };
 

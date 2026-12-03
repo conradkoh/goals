@@ -7,7 +7,7 @@ import { notFound } from '../errors';
 import { requireOwnedInitiative } from '../guards';
 import { goalToRow, initiativeToDto } from '../mappers';
 import type { CliOpImpl } from '../registry';
-import { boundList, idArg, limitArg } from './goalRead';
+import { boundList, idArg, limitArg, maskGoalListReferences } from './goalRead';
 
 /** Flatten order of the initiative goal groups. */
 const GROUP_ORDER = ['quarterly', 'weekly', 'daily', 'adhoc'] as const;
@@ -48,7 +48,7 @@ export const initiativeGetOp: CliOpImpl<'initiative.get'> = {
     });
     return {
       initiative: initiativeToDto(initiative),
-      goals: boundList(flattenGoals(groups)),
+      goals: await maskGoalListReferences(o, boundList(flattenGoals(groups))),
     };
   },
 };
