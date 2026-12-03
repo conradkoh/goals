@@ -333,3 +333,31 @@ describe('goal lifecycle end to end', () => {
     );
   });
 });
+
+describe('goal list explains an empty result end to end', () => {
+  it('keeps stdout and the exit code, and names the period and identity on stderr', async () => {
+    const { backend, harness } = createWorld();
+    expect((await harness.run(LOGIN_ARGS)).code).toBe(0);
+    backend.seedGoal({ scope: 'quarterly', title: 'Plan the autumn', year: 2026, quarter: 4 });
+
+    const empty = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
+    expect(empty.stdout).toBe('No goals found.\n');
+    expect(empty.stderr).toBe(
+      "No quarterly goals for year 2026 Q3 under identity 'default'. An empty list usually means a different period or account, not that none exist; check the period and run `goals auth status`.\n"
+    );
+    expect(empty.code).toBe(0);
+
+    const json = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3', '--json']);
+    expect(json.stdout).toBe('[]\n');
+    expect(json.stderr).toContain('2026 Q3');
+    expect(json.code).toBe(0);
+
+    const found = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '4']);
+    expect(found.stdout).toBe(
+      ['  ID      STATUS  PERIOD   TITLE', '  goal_1  [ ]     2026 Q4  Plan the autumn', ''].join(
+        '\n'
+      )
+    );
+    expectCode(found);
+  });
+});

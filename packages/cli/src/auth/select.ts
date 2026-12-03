@@ -41,6 +41,20 @@ export async function parseAndSelect(
 }
 
 /**
+ * Selects the identity, runs one gateway op with it, and also returns the identity's label so a
+ * command can name the account it read from without a second store read.
+ */
+export async function callAsIdentityWithLabel<K extends CliOpName>(
+  ctx: CommandContext,
+  parsed: ParsedArgs,
+  op: K,
+  args: CliOpMap[K]['args']
+): Promise<{ result: CliOpMap[K]['result']; label: string }> {
+  const { credential } = await selectIdentity(parsed, ctx);
+  return { result: await ctx.api.call(credential, op, args), label: credential.label };
+}
+
+/**
  * Selects the identity and runs one gateway op with it. Every command calls this only after
  * all flags are validated, so a usage error never reads the store or sends a request.
  */
@@ -50,6 +64,5 @@ export async function callAsIdentity<K extends CliOpName>(
   op: K,
   args: CliOpMap[K]['args']
 ): Promise<CliOpMap[K]['result']> {
-  const { credential } = await selectIdentity(parsed, ctx);
-  return await ctx.api.call(credential, op, args);
+  return (await callAsIdentityWithLabel(ctx, parsed, op, args)).result;
 }

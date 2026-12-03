@@ -1,6 +1,6 @@
 import type { FlagSpec, ParsedArgs } from '../args.js';
 import { booleanFlag, parseFlags, usageFailure } from '../args.js';
-import { callAsIdentity } from '../auth/select.js';
+import { callAsIdentity, callAsIdentityWithLabel } from '../auth/select.js';
 import type { CommandContext } from '../deps.js';
 import { toJson } from '../output.js';
 import { intFlag, omitUndefined, optionalText, requiredInt, scopeFlag } from './goal-flags.js';
@@ -72,6 +72,17 @@ function writeTruncation(ctx: CommandContext, truncated: boolean, shown: number)
   if (truncated) ctx.deps.stderr.write(truncationNote('goals', shown));
 }
 
+/**
+ * The stderr line for an empty list: it names the period and identity that were read, because
+ * an empty result usually means the wrong period or account rather than no goals at all.
+ */
+function emptyListNote(scope: CliScope, period: ListPeriod, label: string): string {
+  const parts = [`year ${period.year}`];
+  if (period.quarter !== undefined) parts.push(`Q${period.quarter}`);
+  if (period.week !== undefined) parts.push(`week ${period.week}`);
+  return `No ${scope} goals for ${parts.join(' ')} under identity '${label}'. An empty list usually means a different period or account, not that none exist; check the period and run \`goals auth status\`.\n`;
+}
+
 /** `goals goal list` — a bounded list of goals in one scope. */
 export async function runGoalList(args: readonly string[], ctx: CommandContext): Promise<void> {
   const parsed = parseFlags(args, LIST_FLAGS, LIST_HINT);
@@ -83,9 +94,10 @@ export async function runGoalList(args: readonly string[], ctx: CommandContext):
     initiativeId: optionalText(parsed, 'initiative', LIST_HINT),
     limit: intFlag(parsed, 'limit', LIST_HINT),
   });
-  const result = await callAsIdentity(ctx, parsed, 'goal.list', request);
+  const { result, label } = await callAsIdentityWithLabel(ctx, parsed, 'goal.list', request);
 
   writeTruncation(ctx, result.truncated, result.items.length);
+  if (result.items.length === 0) ctx.deps.stderr.write(emptyListNote(scope, period, label));
   writeBoundedList(ctx, parsed, result, 'No goals found.\n', formatGoalTable);
 }
 

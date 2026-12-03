@@ -264,35 +264,99 @@ describe('goals goal list output', () => {
     expect(result.stdout).toBe('[]\n');
   });
 
-  it('says No goals found. in text mode', async () => {
-    const { harness } = createWorld();
+  it('says No goals found. in text mode and names the queried period and identity on stderr', async () => {
+    const { backend, harness } = createWorld();
     await signIn(harness);
+    backend.seedGoal({ scope: 'quarterly', title: 'Q4 goal', year: 2026, quarter: 4 });
 
     const result = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
+    expect(result.stderr).toContain('2026');
+    expect(result.stderr).toContain('Q3');
+    expect(result.stderr).toContain("'default'");
+    expect(result.stderr).toContain('goals auth status');
+  });
+
+  it('explains an empty JSON list on stderr and keeps stdout a bare array', async () => {
+    const { backend, harness } = createWorld();
+    await signIn(harness);
+    backend.seedGoal({ scope: 'quarterly', title: 'Q4 goal', year: 2026, quarter: 4 });
+
+    const result = await harness.run([
+      'goal',
+      'list',
+      '--year',
+      '2026',
+      '--quarter',
+      '3',
+      '--json',
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe('[]\n');
+    expect(result.stderr).toContain('2026');
+    expect(result.stderr).toContain('Q3');
+  });
+
+  it('names the week on stderr for an empty weekly list', async () => {
+    const { harness } = createWorld();
+    await signIn(harness);
+
+    const result = await harness.run([
+      'goal',
+      'list',
+      '--scope',
+      'weekly',
+      '--year',
+      '2026',
+      '--quarter',
+      '3',
+      '--week',
+      '31',
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe('No goals found.\n');
+    expect(result.stderr).toContain('weekly');
+    expect(result.stderr).toContain('week 31');
+  });
+
+  it('prints no note on stderr when the list has goals', async () => {
+    const { backend, harness } = createWorld();
+    await signIn(harness);
+    backend.seedGoal({ scope: 'quarterly', title: 'Ship the beta', year: 2026, quarter: 3 });
+
+    const result = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('Ship the beta');
     expect(result.stderr).toBe('');
   });
 
-  // Triage evidence (report jd71ywzedkda000spgg2vv0yqn8kdbtv): an empty list gives no clue that
-  // the period or identity may be the reason. `it.fails` keeps CI green until the fix lands;
-  // when the fix prints a stderr note naming the queried period, change `it.fails` to `it`.
-  it.fails(
-    'names the queried period on stderr when a list is empty but other periods have goals',
-    async () => {
-      const { backend, harness } = createWorld();
-      await signIn(harness);
-      backend.seedGoal({ scope: 'quarterly', title: 'Q4 goal', year: 2026, quarter: 4 });
+  it('names the --as identity the empty list was read from', async () => {
+    const { backend, harness } = createWorld();
+    await signIn(harness);
+    backend.setUser({ userId: 'user_2', name: 'Grace Hopper' });
+    const second = await harness.run([...LOGIN_ARGS, '--name', 'dev', '--env', 'dev']);
+    expect(second.code).toBe(0);
 
-      const result = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
+    const result = await harness.run([
+      'goal',
+      'list',
+      '--year',
+      '2026',
+      '--quarter',
+      '3',
+      '--as',
+      'dev',
+    ]);
 
-      expect(result.code).toBe(0);
-      expect(result.stdout).toBe('No goals found.\n');
-      expect(result.stderr).toContain('2026');
-      expect(result.stderr).toContain('Q3');
-    }
-  );
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe('No goals found.\n');
+    expect(result.stderr).toContain("'dev'");
+  });
 
   it('notes truncation on stderr and leaves stdout alone', async () => {
     const { backend, harness } = createWorld();
