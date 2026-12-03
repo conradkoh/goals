@@ -184,7 +184,7 @@ describe('goals auth status', () => {
       email: 'ada@example.com',
       anonymous: false,
     });
-    expectNoSecrets([account], text.stdout, json.stdout, json.stderr);
+    expectNoSecrets([account], text.stdout, text.stderr, json.stdout, json.stderr);
   });
 
   it('fails when the credential was revoked on the server', async () => {

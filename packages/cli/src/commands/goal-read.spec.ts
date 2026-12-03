@@ -273,10 +273,9 @@ describe('goals goal list output', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
-    expect(result.stderr).toContain('2026');
-    expect(result.stderr).toContain('Q3');
-    expect(result.stderr).toContain("'default'");
-    expect(result.stderr).toContain('goals auth status');
+    expect(result.stderr).toBe(
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+    );
   });
 
   it('explains an empty JSON list on stderr and keeps stdout a bare array', async () => {
@@ -296,8 +295,9 @@ describe('goals goal list output', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('[]\n');
-    expect(result.stderr).toContain('2026');
-    expect(result.stderr).toContain('Q3');
+    expect(result.stderr).toBe(
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+    );
   });
 
   it('names the week on stderr for an empty weekly list', async () => {
@@ -319,8 +319,57 @@ describe('goals goal list output', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
-    expect(result.stderr).toContain('weekly');
-    expect(result.stderr).toContain('week 31');
+    expect(result.stderr).toBe(
+      "No weekly goals matched year 2026, Q3, week 31 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+    );
+  });
+
+  it('names the initiative on stderr for an empty weekly list and says the week was not applied', async () => {
+    const { backend, harness } = createWorld();
+    await signIn(harness);
+    const launch = backend.seedInitiative({ title: 'Launch', startDate: Date.UTC(2026, 0, 5) });
+    const other = backend.seedInitiative({ title: 'Other', startDate: Date.UTC(2026, 0, 5) });
+    backend.seedGoal({
+      scope: 'weekly',
+      title: 'Draft the launch',
+      year: 2026,
+      quarter: 3,
+      week: 31,
+      initiativeId: other,
+    });
+
+    const result = await harness.run([
+      'goal',
+      'list',
+      '--scope',
+      'weekly',
+      '--year',
+      '2026',
+      '--quarter',
+      '3',
+      '--week',
+      '31',
+      '--initiative',
+      launch,
+    ]);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe('No goals found.\n');
+    expect(result.stderr).toBe(
+      "No weekly goals matched year 2026, Q3, initiative init_1 under identity 'default'. --week 31 was not applied because --initiative filters by year and quarter only. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+    );
+    expect(backend.ops()).toEqual([
+      {
+        op: 'goal.list',
+        args: {
+          scope: 'weekly',
+          year: 2026,
+          quarter: 3,
+          week: 31,
+          initiativeId: launch,
+        },
+      },
+    ]);
   });
 
   it('prints no note on stderr when the list has goals', async () => {
@@ -355,7 +404,9 @@ describe('goals goal list output', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
-    expect(result.stderr).toContain("'dev'");
+    expect(result.stderr).toBe(
+      "No quarterly goals matched year 2026, Q3 under identity 'dev'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as dev`.\n"
+    );
   });
 
   it('notes truncation on stderr and leaves stdout alone', async () => {

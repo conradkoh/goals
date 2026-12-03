@@ -73,14 +73,44 @@ function writeTruncation(ctx: CommandContext, truncated: boolean, shown: number)
 }
 
 /**
- * The stderr line for an empty list: it names the period and identity that were read, because
- * an empty result usually means the wrong period or account rather than no goals at all.
+ * With `--initiative`, the gateway filters weekly and daily goals by year and quarter only, so
+ * `--week` is not applied to them. Adhoc goals still honour `--week` under `--initiative`.
  */
-function emptyListNote(scope: CliScope, period: ListPeriod, label: string): string {
+function weekIgnoredByInitiative(
+  scope: CliScope,
+  period: ListPeriod,
+  initiativeId: string | undefined
+): boolean {
+  return initiativeId !== undefined && period.week !== undefined && scope !== 'adhoc';
+}
+
+/** The year, quarter and week (only when the gateway applies it) that a note names. */
+function periodParts(period: ListPeriod, weekApplied: boolean): string[] {
   const parts = [`year ${period.year}`];
   if (period.quarter !== undefined) parts.push(`Q${period.quarter}`);
-  if (period.week !== undefined) parts.push(`week ${period.week}`);
-  return `No ${scope} goals for ${parts.join(' ')} under identity '${label}'. An empty list usually means a different period or account, not that none exist; check the period and run \`goals auth status\`.\n`;
+  if (period.week !== undefined && weekApplied) parts.push(`week ${period.week}`);
+  return parts;
+}
+
+/**
+ * The stderr line for an empty list. It names the scope, the filters, and the identity that was
+ * read, then asks the reader to verify those before reporting that no goals exist. When the
+ * gateway ignored `--week` under `--initiative`, the note says so rather than naming a week it did
+ * not use.
+ */
+function emptyListNote(
+  scope: CliScope,
+  period: ListPeriod,
+  label: string,
+  initiativeId?: string
+): string {
+  const weekIgnored = weekIgnoredByInitiative(scope, period, initiativeId);
+  const filters = periodParts(period, !weekIgnored);
+  if (initiativeId !== undefined) filters.push(`initiative ${initiativeId}`);
+  const ignored = weekIgnored
+    ? ` --week ${period.week} was not applied because --initiative filters by year and quarter only.`
+    : '';
+  return `No ${scope} goals matched ${filters.join(', ')} under identity '${label}'.${ignored} An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run \`goals auth status --as ${label}\`.\n`;
 }
 
 /** `goals goal list` — a bounded list of goals in one scope. */
@@ -88,16 +118,19 @@ export async function runGoalList(args: readonly string[], ctx: CommandContext):
   const parsed = parseFlags(args, LIST_FLAGS, LIST_HINT);
   const scope = scopeFlag(parsed, LIST_HINT, 'quarterly');
   const period = listPeriod(parsed, scope);
+  const initiativeId = optionalText(parsed, 'initiative', LIST_HINT);
   const request = omitUndefined<CliGoalListArgs>({
     scope,
     ...period,
-    initiativeId: optionalText(parsed, 'initiative', LIST_HINT),
+    initiativeId,
     limit: intFlag(parsed, 'limit', LIST_HINT),
   });
   const { result, label } = await callAsIdentityWithLabel(ctx, parsed, 'goal.list', request);
 
   writeTruncation(ctx, result.truncated, result.items.length);
-  if (result.items.length === 0) ctx.deps.stderr.write(emptyListNote(scope, period, label));
+  if (result.items.length === 0) {
+    ctx.deps.stderr.write(emptyListNote(scope, period, label, initiativeId));
+  }
   writeBoundedList(ctx, parsed, result, 'No goals found.\n', formatGoalTable);
 }
 

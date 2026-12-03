@@ -343,13 +343,15 @@ describe('goal list explains an empty result end to end', () => {
     const empty = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
     expect(empty.stdout).toBe('No goals found.\n');
     expect(empty.stderr).toBe(
-      "No quarterly goals for year 2026 Q3 under identity 'default'. An empty list usually means a different period or account, not that none exist; check the period and run `goals auth status`.\n"
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
     );
     expect(empty.code).toBe(0);
 
     const json = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3', '--json']);
     expect(json.stdout).toBe('[]\n');
-    expect(json.stderr).toContain('2026 Q3');
+    expect(json.stderr).toBe(
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+    );
     expect(json.code).toBe(0);
 
     const found = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '4']);

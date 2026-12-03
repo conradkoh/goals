@@ -43,6 +43,10 @@ export async function parseAndSelect(
 /**
  * Selects the identity, runs one gateway op with it, and also returns the identity's label so a
  * command can name the account it read from without a second store read.
+ *
+ * Callers validate the flags they own before calling this. Selection then reads the credential
+ * store and can still throw for an unknown `--as` identity (`selectCredential` in `credentials.ts`),
+ * which is reported before any request is sent.
  */
 export async function callAsIdentityWithLabel<K extends CliOpName>(
   ctx: CommandContext,
@@ -55,8 +59,9 @@ export async function callAsIdentityWithLabel<K extends CliOpName>(
 }
 
 /**
- * Selects the identity and runs one gateway op with it. Every command calls this only after
- * all flags are validated, so a usage error never reads the store or sends a request.
+ * Selects the identity and runs one gateway op with it. Callers validate the flags they own before
+ * calling this, so a usage error from those flags never reads the store or sends a request. An
+ * unknown `--as` identity is still reported here, after that validation and before any request.
  */
 export async function callAsIdentity<K extends CliOpName>(
   ctx: CommandContext,
