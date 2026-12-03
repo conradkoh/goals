@@ -61,7 +61,7 @@ describe('goals identity lifecycle', () => {
     outputs.push(login.stdout, login.stderr);
     expect(login.code).toBe(0);
     expect(login.stdout).toBe(
-      "Logged in as Ada Lovelace (identity 'default', environment default).\n"
+      "Logged in as Ada Lovelace (anonymous account, no email; identity 'default', environment default).\n"
     );
     expect(login.stderr).toContain('Open http://localhost:3000/cli/authorize?request=');
     expect(login.stderr).toContain('Verification code: ');
@@ -95,7 +95,9 @@ describe('goals identity lifecycle', () => {
     const dev = await harness.run(DEV_LOGIN);
     outputs.push(dev.stdout, dev.stderr);
     expect(dev.code).toBe(0);
-    expect(dev.stdout).toBe("Logged in as Grace Hopper (identity 'dev', environment dev).\n");
+    expect(dev.stdout).toBe(
+      "Logged in as Grace Hopper (anonymous account, no email; identity 'dev', environment dev).\n"
+    );
     expect(readStore(harness).defaultLabel).toBe('default');
 
     const list = await harness.run(['auth', 'list']);

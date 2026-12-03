@@ -12,4 +12,5 @@ Examples:
 
 Notes:
   The credential itself is never shown.
+  Account shows the email, or `anonymous` when the account has none; an anonymous account is usually one approved from a browser session that was not signed in to your real account.
   Identity selection: --as, then GOALS_AS, then the default identity, then the only stored identity.

@@ -88,7 +88,7 @@ describe('goals auth login', () => {
       `Open ${authorizeUrl}\nVerification code: ${request?.userCode ?? ''}\nWaiting for approval... Press Ctrl+C to cancel.\n`
     );
     expect(result.stdout).toBe(
-      "Logged in as Ada Lovelace (identity 'default', environment default).\n"
+      "Logged in as Ada Lovelace (anonymous account, no email; identity 'default', environment default).\n"
     );
     expect(harness.sleeps).toEqual([2000]);
     expect(harness.browserUrls).toEqual([authorizeUrl]);
@@ -148,7 +148,9 @@ describe('goals auth login', () => {
     const result = await harness.run([...LOGIN, '--env', 'Dev']);
 
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe("Logged in as Ada Lovelace (identity 'dev', environment dev).\n");
+    expect(result.stdout).toBe(
+      "Logged in as Ada Lovelace (anonymous account, no email; identity 'dev', environment dev).\n"
+    );
     const account = readStore(harness).accounts[0];
     expect(account?.label).toBe('dev');
     expect(account?.environment).toBe('dev');
@@ -166,9 +168,24 @@ describe('goals auth login', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(
-      "Logged in as Ada Lovelace (identity 'work', environment default).\n"
+      "Logged in as Ada Lovelace (anonymous account, no email; identity 'work', environment default).\n"
     );
     expect(readStore(harness).accounts[0]?.label).toBe('work');
+  });
+
+  it('names the account email when the approver has one, and prints no secrets', async () => {
+    const { backend, harness } = createWorld({
+      user: { userId: 'user_2', name: 'Ada Lovelace', email: 'ada@example.com' },
+    });
+
+    const result = await harness.run(LOGIN);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe(
+      "Logged in as Ada Lovelace <ada@example.com> (identity 'default', environment default).\n"
+    );
+    expect(readStore(harness).accounts[0]?.email).toBe('ada@example.com');
+    expectNoSecrets(backend, result.stdout, result.stderr);
   });
 
   it.each([
@@ -227,7 +244,7 @@ describe('goals auth login', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(
-      "Logged in as Ada Lovelace (identity 'default', environment default).\n"
+      "Logged in as Ada Lovelace (anonymous account, no email; identity 'default', environment default).\n"
     );
     expect(readStore(harness).accounts).toHaveLength(1);
   });

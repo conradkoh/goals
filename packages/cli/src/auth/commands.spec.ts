@@ -16,6 +16,7 @@ const INVALID = 'Credentials are invalid, expired or revoked; run `goals auth lo
 
 const STATUS_TEXT = [
   'Name:         Ada Lovelace',
+  'Account:      anonymous (no email)',
   'User ID:      user_1',
   'Identity:     work',
   'Environment:  default',
@@ -138,6 +139,8 @@ describe('goals auth status', () => {
     const parsed = JSON.parse(result.stdout) as Record<string, unknown>;
     expect(parsed).toEqual({
       name: 'Ada Lovelace',
+      email: null,
+      anonymous: true,
       userId: 'user_1',
       label: 'work',
       environment: null,
@@ -148,6 +151,8 @@ describe('goals auth status', () => {
     });
     expect(Object.keys(parsed)).toEqual([
       'name',
+      'email',
+      'anonymous',
       'userId',
       'label',
       'environment',
@@ -157,6 +162,29 @@ describe('goals auth status', () => {
       'valid',
     ]);
     expectNoSecrets([account], result.stdout, result.stderr);
+  });
+
+  it('shows the account email in text and JSON when the account has one', async () => {
+    const { harness } = createWorld({
+      user: { userId: 'user_1', name: 'Ada Lovelace', email: 'ada@example.com' },
+    });
+    const account = await signIn(harness, 'work');
+
+    const text = await harness.run(['auth', 'status']);
+
+    expect(text.code).toBe(0);
+    expect(text.stdout).toContain('Account:      ada@example.com\n');
+    expect(text.stdout).not.toContain('anonymous');
+
+    const json = await harness.run(['auth', 'status', '--json']);
+
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      anonymous: false,
+    });
+    expectNoSecrets([account], text.stdout, json.stdout, json.stderr);
   });
 
   it('fails when the credential was revoked on the server', async () => {

@@ -37,6 +37,7 @@ export const authHelp: CommandFamilyHelp = {
         'The approval URL and a verification code are printed on stderr; type the code in the browser to approve.',
         'Use the override pair only for a local or self-hosted deployment; the endpoints are stored with the credential and used for every later command.',
         'The credential is saved in your user config directory (goals/credentials.json, mode 0600) and is never printed.',
+        'The confirmation names the account: its email, or "anonymous account, no email" when it has none.',
       ],
     },
     logout: {
@@ -67,6 +68,7 @@ export const authHelp: CommandFamilyHelp = {
       examples: ['goals auth status', 'goals auth status --as dev --json'],
       notes: [
         'The credential itself is never shown.',
+        'Account shows the email, or `anonymous` when the account has none; an anonymous account is usually one approved from a browser session that was not signed in to your real account.',
         'Identity selection: --as, then GOALS_AS, then the default identity, then the only stored identity.',
       ],
     },

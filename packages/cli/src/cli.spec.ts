@@ -222,7 +222,7 @@ describe('goals cli dispatch', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(
-      "Logged in as Ada Lovelace (identity 'default', environment default).\n"
+      "Logged in as Ada Lovelace (anonymous account, no email; identity 'default', environment default).\n"
     );
     expect(backend.requests.length).toBeGreaterThan(0);
   });

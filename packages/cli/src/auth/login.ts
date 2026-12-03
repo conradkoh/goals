@@ -296,7 +296,10 @@ export async function runLogin(args: readonly string[], ctx: CommandContext): Pr
     credentialDraft(options, approved, ctx.deps.now()),
     credentials.installationId
   );
-  ctx.deps.stdout.write(
-    `Logged in as ${stored.name} (identity '${stored.label}', environment ${stored.environment ?? 'default'}).\n`
-  );
+  const environment = stored.environment ?? 'default';
+  const account =
+    stored.email === undefined
+      ? `${stored.name} (anonymous account, no email; identity '${stored.label}', environment ${environment})`
+      : `${stored.name} <${stored.email}> (identity '${stored.label}', environment ${environment})`;
+  ctx.deps.stdout.write(`Logged in as ${account}.\n`);
 }
