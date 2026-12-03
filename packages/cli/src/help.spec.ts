@@ -6,6 +6,7 @@ import type { FakeBackend } from './__testing__/fakeBackend.js';
 import { createFakeBackend } from './__testing__/fakeBackend.js';
 import type { Harness } from './__testing__/harness.js';
 import { createHarness } from './__testing__/harness.js';
+import { ISO_BOUNDARY_COMMAND } from './__testing__/periodExamples.js';
 
 function golden(name: string): string {
   return readFileSync(new URL(`./__views__/${name}.txt`, import.meta.url), 'utf8');
@@ -61,6 +62,10 @@ describe('help output', () => {
       expect(existsSync(harness.credentialsPath)).toBe(false);
     }
   );
+
+  it('pins the ISO boundary example in the goal list golden', () => {
+    expect(golden('goal-list-help')).toContain(ISO_BOUNDARY_COMMAND);
+  });
 
   it('accepts -h for the root page', async () => {
     const result = await harness.run(['-h']);

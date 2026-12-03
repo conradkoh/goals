@@ -12,6 +12,7 @@ import type { FakeBackend } from './__testing__/fakeBackend.js';
 import { createFakeBackend } from './__testing__/fakeBackend.js';
 import type { Harness } from './__testing__/harness.js';
 import { createHarness } from './__testing__/harness.js';
+import { fillPeriodPlaceholders } from './__testing__/periodExamples.js';
 import { extractGoalsCommands, tokenize } from './__testing__/skillCommands.js';
 import type { CliDeps } from './deps.js';
 
@@ -190,7 +191,8 @@ describe('built goals cli', () => {
     for (const command of commands) {
       const { backend, harness } = await seededWorld();
       try {
-        const result = await builtRunner(harness, backend)(tokenize(command));
+        const argv = tokenize(fillPeriodPlaceholders(command));
+        const result = await builtRunner(harness, backend)(argv);
 
         expect(result.code, `${command}\n${result.stderr}`).not.toBe(2);
         expect(result.stderr.startsWith('Usage:'), command).toBe(false);

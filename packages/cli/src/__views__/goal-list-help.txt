@@ -4,7 +4,7 @@ List goals in one scope for a year (quarterly by default).
 
 Options:
   --scope <scope>    quarterly (default), weekly, daily or adhoc.
-  --year <year>      Calendar year, 2000-2100; required for every scope.
+  --year <year>      ISO week year (the year `date +%G` prints), 2000-2100; required for every scope.
   --quarter <n>      Quarter 1-4; required for quarterly, weekly and daily goals.
   --week <n>         ISO week 1-53; required for weekly and daily goals, optional for adhoc.
   --initiative <id>  Only goals tagged with this initiative; IDs come from `goals initiative list`.
@@ -13,14 +13,14 @@ Options:
   --as <label>       Identity to use (default: the default identity).
 
 Examples:
-  goals goal list --year 2026 --quarter 4
-  goals goal list --scope weekly --year 2026 --quarter 4 --week 49
-  goals goal list --scope adhoc --year 2026 --json
+  goals goal list --year <year> --quarter <quarter>
+  goals goal list --scope weekly --year <year> --quarter <quarter> --week <week>
+  goals goal list --scope adhoc --year <year> --json
 
 Notes:
   Default scope is quarterly; quarterly needs --year and --quarter and rejects --week.
   Weekly and daily need --year, --quarter and --week; adhoc needs --year and rejects --quarter.
-  An empty list does not mean you have no goals: it means nothing exists for that scope, period and identity. Check --year/--quarter/--week and `goals auth status`.
-  Current period: year is the calendar year (`date +%Y`), quarter is 1-4 (Jan-Mar = 1), week is the ISO week (`date +%V`); `date +%G` is the ISO year, which can differ from the calendar year around New Year.
-  An empty list prints `No goals found.` on stdout and a note naming the period and identity on stderr; --json prints `[]`.
+  Current period: year is the ISO week year (`date +%G`), week is the ISO week (`date +%V`), quarter comes from that week number: weeks 1-13 = Q1, 14-26 = Q2, 27-39 = Q3, 40-53 = Q4 (not from the calendar month).
+  Boundary example: on 2027-01-01 the calendar year is 2027 but `date +%G` is 2026 and `date +%V` is 53, so the current period is: goals goal list --scope weekly --year 2026 --quarter 4 --week 53
+  An empty list means no goals matched the selected filters. Verify the intended period and the identity named on stderr (`goals auth status --as <label>`) before reporting "no goals". It prints `No goals found.` on stdout and a note on stderr; --json prints `[]`.
   The default cap is 200 (--limit max 500); a truncation note goes to stderr.
