@@ -62,6 +62,17 @@ for `complete` and `reopen`; the error names the current ISO week. Quarterly goa
 the first week of the quarter server-side, and a quarterly goal created without `--week` also
 uses the first week of the quarter.
 
+Find the current period before you list goals. The year is the calendar year
+(`date +%Y`). The quarter is `(month - 1) / 3 + 1` from `date +%m`: 01-03 is Q1, 04-06 Q2,
+07-09 Q3 and 10-12 Q4. The week is the ISO week, `date +%V`; the ISO year (`date +%G`) can
+differ from the calendar year around New Year, so check it before you pick a week. Never copy
+the period from an example in this document.
+
+An empty `goal list` (stdout `No goals found.` or `[]`, with a note on stderr) means the period
+or the identity is wrong, not that the user has no goals. Run `goals auth status` and compare
+its Account line (an email, or `anonymous`) with the account the user expects. Retry with the
+current period and confirm the identity before you report that there are no goals.
+
 Scopes for `goal list`: `quarterly` needs `--year` and `--quarter`; `weekly` and `daily` need
 `--year`, `--quarter` and `--week`; `adhoc` needs `--year` and rejects `--quarter`. `--domain`
 applies to adhoc goals only and cannot be combined with `--no-adhoc` on export.
@@ -87,11 +98,11 @@ goals auth use dev
 ```
 
 ```bash
-goals goal list --year 2026 --quarter 3
-goals goal list --scope weekly --year 2026 --quarter 3 --week 31
-goals goal list --scope daily --year 2026 --quarter 3 --week 31
+goals goal list --year 2026 --quarter 4
+goals goal list --scope weekly --year 2026 --quarter 4 --week 49
+goals goal list --scope daily --year 2026 --quarter 4 --week 49
 goals goal list --scope adhoc --year 2026
-goals goal list --year 2026 --quarter 3 --initiative <initiative-id> --limit 50 --json
+goals goal list --year 2026 --quarter 4 --initiative <initiative-id> --limit 50 --json
 goals goal get <goal-id>
 goals goal get <goal-id> --json
 goals goal create --scope quarterly --year 2026 --quarter 3 --title "Ship the beta" --details "Beta scope" --initiative <initiative-id>
@@ -99,9 +110,9 @@ goals goal create --scope weekly --parent <quarterly-goal-id> --title "Draft the
 goals goal create --scope daily --parent <weekly-goal-id> --day tue --title "Call the printer"
 goals goal create --scope adhoc --year 2026 --week 31 --title "Book the venue" --domain <domain-id>
 goals goal rename <goal-id> --title "Ship the beta"
-goals goal complete <goal-id> --week 31
+goals goal complete <goal-id> --week 49
 goals goal complete <goal-id> --include-children
-goals goal reopen <goal-id> --week 31
+goals goal reopen <goal-id> --week 49
 goals goal reopen <goal-id> --include-children
 goals goal delete <goal-id> --yes
 ```
@@ -163,7 +174,7 @@ the literal `uncategorized` for adhoc goals without a domain. `--domain` cannot 
 with `--no-adhoc`.
 
 ```bash
-goals goal list --year 2026 --quarter 3 --json
+goals goal list --year 2026 --quarter 4 --json
 goals export markdown --year 2026 --quarter 3 --goal <goal-id> --goal <goal-id>
 goals export markdown --year 2026 --quarter 3 --domain <domain-id>
 goals export markdown --year 2026 --quarter 3 --domain uncategorized
@@ -172,12 +183,12 @@ goals export markdown --year 2026 --quarter 3 --no-adhoc
 
 ### Recipe e: List this week's goals
 
-Work out the current year, quarter (1-4) and ISO week first; `date +%G` prints the ISO year
-and `date +%V` the ISO week on Linux and macOS.
+Work out the current year, quarter and ISO week first, as described in "Find the current
+period"; `date +%V` prints the ISO week on Linux and macOS.
 
 ```bash
-goals goal list --scope weekly --year 2026 --quarter 3 --week 31
-goals goal list --scope daily --year 2026 --quarter 3 --week 31
+goals goal list --scope weekly --year 2026 --quarter 4 --week 49
+goals goal list --scope daily --year 2026 --quarter 4 --week 49
 ```
 
 ### Recipe f: Create a quarterly goal with weekly and daily children
@@ -197,8 +208,8 @@ Find the goal id with `--json`, then complete it. `--week` is required for weekl
 goals.
 
 ```bash
-goals goal list --scope daily --year 2026 --quarter 3 --week 31 --json
-goals goal complete <goal-id> --week 31
+goals goal list --scope daily --year 2026 --quarter 4 --week 49 --json
+goals goal complete <goal-id> --week 49
 ```
 
 ### Recipe h: Switch identities
@@ -208,5 +219,5 @@ List the stored labels, set a default, or pass `--as` for a single command.
 ```bash
 goals auth list
 goals auth use dev
-goals goal list --year 2026 --quarter 3 --as dev
+goals goal list --year 2026 --quarter 4 --as dev
 ```
