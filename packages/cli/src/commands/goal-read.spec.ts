@@ -275,6 +275,25 @@ describe('goals goal list output', () => {
     expect(result.stderr).toBe('');
   });
 
+  // Triage evidence (report jd71ywzedkda000spgg2vv0yqn8kdbtv): an empty list gives no clue that
+  // the period or identity may be the reason. `it.fails` keeps CI green until the fix lands;
+  // when the fix prints a stderr note naming the queried period, change `it.fails` to `it`.
+  it.fails(
+    'names the queried period on stderr when a list is empty but other periods have goals',
+    async () => {
+      const { backend, harness } = createWorld();
+      await signIn(harness);
+      backend.seedGoal({ scope: 'quarterly', title: 'Q4 goal', year: 2026, quarter: 4 });
+
+      const result = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
+
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe('No goals found.\n');
+      expect(result.stderr).toContain('2026');
+      expect(result.stderr).toContain('Q3');
+    }
+  );
+
   it('notes truncation on stderr and leaves stdout alone', async () => {
     const { backend, harness } = createWorld();
     await signIn(harness);
