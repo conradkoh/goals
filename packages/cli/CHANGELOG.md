@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.6 - 2026-12-03
+
+### Fixed
+
+- Help and the bundled skill reference now derive the current period from the ISO week year (`date +%G`) and the ISO week (`date +%V`), with the quarter taken from the week number: weeks 1-13 are Q1, 14-26 Q2, 27-39 Q3 and 40-53 Q4. They include a 2027-01-01 boundary example, `goals goal list --scope weekly --year 2026 --quarter 4 --week 53`, and each recipe uses one period throughout.
+- The empty-list note names the `--initiative` filter and the identity it read, and suggests `goals auth status --as <label>`. With `--initiative`, the gateway filters weekly and daily goals by year and quarter only, so the note says `--week` was not applied instead of naming a week it did not use. Adhoc goals still honour `--week`.
+- An empty `goals goal list` now says that no goals matched the selected filters, and asks you to verify the intended period and identity before reporting no goals. It no longer implies the period or account is usually wrong.
+
+Upgrade with `npm i -g goals-cli@latest`.
+
 ## 1.3.5 - 2026-12-03
 
 ### Changed
