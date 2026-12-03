@@ -4,6 +4,7 @@ import type { FakeBackend } from '../__testing__/fakeBackend.js';
 import { createFakeBackend } from '../__testing__/fakeBackend.js';
 import type { Harness } from '../__testing__/harness.js';
 import { createHarness } from '../__testing__/harness.js';
+import { tokenize } from '../__testing__/skillCommands.js';
 
 const LOGIN_ARGS = [
   'auth',
@@ -343,14 +344,14 @@ describe('goal list explains an empty result end to end', () => {
     const empty = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3']);
     expect(empty.stdout).toBe('No goals found.\n');
     expect(empty.stderr).toBe(
-      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=default`.\n"
     );
     expect(empty.code).toBe(0);
 
     const json = await harness.run(['goal', 'list', '--year', '2026', '--quarter', '3', '--json']);
     expect(json.stdout).toBe('[]\n');
     expect(json.stderr).toBe(
-      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=default`.\n"
     );
     expect(json.code).toBe(0);
 
@@ -361,5 +362,34 @@ describe('goal list explains an empty result end to end', () => {
       )
     );
     expectCode(found);
+  });
+});
+
+describe('the suggested status command works for an option-like identity label', () => {
+  it('runs the suggestion from the empty-list note verbatim and reports the account', async () => {
+    const { harness } = createWorld();
+    expect((await harness.run([...LOGIN_ARGS, '--name=--help'])).code).toBe(0);
+
+    const empty = await harness.run([
+      'goal',
+      'list',
+      '--year',
+      '2026',
+      '--quarter',
+      '3',
+      '--as=--help',
+    ]);
+    expect(empty.stdout).toBe('No goals found.\n');
+    expect(empty.code).toBe(0);
+
+    const suggested = /run `(goals [^`]+)`/.exec(empty.stderr)?.[1];
+    expect(suggested).toBe('goals auth status --as=--help');
+
+    const status = await harness.run(tokenize(suggested ?? ''));
+    expect(status.stderr).toBe('');
+    expect(status.code).toBe(0);
+    expect(status.stdout).toContain('Ada Lovelace');
+    expect(status.stdout).toContain('--help');
+    expect(status.stdout.startsWith('Usage:')).toBe(false);
   });
 });

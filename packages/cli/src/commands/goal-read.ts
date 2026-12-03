@@ -110,7 +110,7 @@ function emptyListNote(
   const ignored = weekIgnored
     ? ` --week ${period.week} was not applied because --initiative filters by year and quarter only.`
     : '';
-  return `No ${scope} goals matched ${filters.join(', ')} under identity '${label}'.${ignored} An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run \`goals auth status --as ${label}\`.\n`;
+  return `No ${scope} goals matched ${filters.join(', ')} under identity '${label}'.${ignored} An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run \`goals auth status --as=${label}\`.\n`;
 }
 
 /** `goals goal list` — a bounded list of goals in one scope. */

@@ -274,7 +274,7 @@ describe('goals goal list output', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
     expect(result.stderr).toBe(
-      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=default`.\n"
     );
   });
 
@@ -296,7 +296,7 @@ describe('goals goal list output', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('[]\n');
     expect(result.stderr).toBe(
-      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+      "No quarterly goals matched year 2026, Q3 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=default`.\n"
     );
   });
 
@@ -320,7 +320,7 @@ describe('goals goal list output', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
     expect(result.stderr).toBe(
-      "No weekly goals matched year 2026, Q3, week 31 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+      "No weekly goals matched year 2026, Q3, week 31 under identity 'default'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=default`.\n"
     );
   });
 
@@ -356,7 +356,7 @@ describe('goals goal list output', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
     expect(result.stderr).toBe(
-      "No weekly goals matched year 2026, Q3, initiative init_1 under identity 'default'. --week 31 was not applied because --initiative filters by year and quarter only. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as default`.\n"
+      "No weekly goals matched year 2026, Q3, initiative init_1 under identity 'default'. --week 31 was not applied because --initiative filters by year and quarter only. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=default`.\n"
     );
     expect(backend.ops()).toEqual([
       {
@@ -405,7 +405,7 @@ describe('goals goal list output', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe('No goals found.\n');
     expect(result.stderr).toBe(
-      "No quarterly goals matched year 2026, Q3 under identity 'dev'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as dev`.\n"
+      "No quarterly goals matched year 2026, Q3 under identity 'dev'. An empty result means no goals matched these filters; verify the intended period and identity before reporting no goals, and run `goals auth status --as=dev`.\n"
     );
   });
 
