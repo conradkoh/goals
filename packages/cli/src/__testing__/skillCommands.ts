@@ -32,6 +32,24 @@ export function extractGoalsCommands(markdown: string): string[] {
   return commands;
 }
 
+/**
+ * Every value one flag takes in a tokenized command, in order, for both `--flag value` and
+ * `--flag=value`. A `--flag` with nothing after it contributes no value, so a caller that counts
+ * values can see the omission.
+ */
+export function flagValues(argv: readonly string[], flag: string): string[] {
+  const values: string[] = [];
+  argv.forEach((token, index) => {
+    if (token === `--${flag}`) {
+      const next = argv[index + 1];
+      if (next !== undefined) values.push(next);
+    } else if (token.startsWith(`--${flag}=`)) {
+      values.push(token.slice(flag.length + 3));
+    }
+  });
+  return values;
+}
+
 type Quote = '"' | "'";
 
 /**
