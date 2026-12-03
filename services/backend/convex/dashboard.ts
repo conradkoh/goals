@@ -91,6 +91,51 @@ const mapWeeklyGoal = (weeklyGoal: WeeklyGoalTreeNode, weekNumber: number, year:
   weekEndTimestamp: DateTime.fromObject({ weekNumber, weekYear: year }).endOf('week').toMillis(),
 });
 
+/**
+ * Returns the goal when the caller owns it, otherwise null.
+ * A foreign goal and a missing goal are indistinguishable to the caller.
+ */
+async function getOwnedGoal(
+  ctx: Pick<QueryCtx, 'db'>,
+  userId: Id<'users'>,
+  goalId: Id<'goals'> | undefined
+): Promise<Doc<'goals'> | null> {
+  if (goalId === undefined) return null;
+  const goal = await ctx.db.get('goals', goalId);
+  return goal?.userId === userId ? goal : null;
+}
+
+/**
+ * Returns the domain when the caller owns it, otherwise null.
+ * Used to project domain metadata, so inaccessible domains are never returned.
+ */
+async function getOwnedDomain(
+  ctx: Pick<QueryCtx, 'db'>,
+  userId: Id<'users'>,
+  domainId: Id<'domains'> | undefined
+): Promise<Doc<'domains'> | null> {
+  if (domainId === undefined) return null;
+  const domain = await ctx.db.get('domains', domainId);
+  return domain?.userId === userId ? domain : null;
+}
+
+/**
+ * Rejects a supplied domain the caller does not own.
+ * An omitted domain is not checked, so a legacy stored link never blocks unrelated writes.
+ */
+async function assertSuppliedDomainOwned(
+  ctx: Pick<QueryCtx, 'db'>,
+  userId: Id<'users'>,
+  domainId: Id<'domains'> | undefined
+): Promise<void> {
+  if (domainId !== undefined && !(await getOwnedDomain(ctx, userId, domainId))) {
+    throw new ConvexError({
+      code: 'NOT_FOUND',
+      message: 'Domain not found or you do not have permission to use it',
+    });
+  }
+}
+
 async function buildQuarterlyGoalSummary(
   ctx: QueryCtx,
   userId: Id<'users'>,
@@ -432,13 +477,11 @@ export const updateQuarterlyGoalTitle = mutation({
     const userId = user._id;
 
     // Find the goal and verify ownership
-    const goal = await ctx.db.get('goals', goalId);
+    const goal = await getOwnedGoal(ctx, userId, goalId);
     if (!goal) {
-      throw new Error('Goal not found');
+      throw new ConvexError({ code: 'NOT_FOUND', message: 'Goal not found' });
     }
-    if (goal.userId !== userId) {
-      throw new Error('Unauthorized');
-    }
+    await assertSuppliedDomainOwned(ctx, userId, domainId);
 
     const patchData = {
       title,
@@ -487,13 +530,11 @@ export const updateGoalTitle = mutation({
     const userId = user._id;
 
     // Find the goal and verify ownership
-    const goal = await ctx.db.get('goals', goalId);
+    const goal = await getOwnedGoal(ctx, userId, goalId);
     if (!goal) {
-      throw new Error('Goal not found');
+      throw new ConvexError({ code: 'NOT_FOUND', message: 'Goal not found' });
     }
-    if (goal.userId !== userId) {
-      throw new Error('Unauthorized');
-    }
+    await assertSuppliedDomainOwned(ctx, userId, domainId);
 
     const patchData = {
       title,
@@ -533,10 +574,11 @@ export const createWeeklyGoal = mutation({
     const user = await requireLogin(ctx, sessionId);
     const userId = user._id;
 
-    // Get the parent goal to get year and quarter
-    const parentGoal = await ctx.db.get('goals', parentId);
+    // Authorize the parent before any depth or initiative check, so a foreign parent
+    // reports the same NOT_FOUND as a missing one
+    const parentGoal = await getOwnedGoal(ctx, userId, parentId);
     if (!parentGoal) {
-      throw new ConvexError('Parent goal not found');
+      throw new ConvexError({ code: 'NOT_FOUND', message: 'Parent goal not found' });
     }
     if (parentGoal.depth !== 0) {
       throw new ConvexError({
@@ -632,10 +674,10 @@ export const createDailyGoal = mutation({
     const user = await requireLogin(ctx, args.sessionId);
     const userId = user._id;
 
-    // Get the weekly parent goal
-    const weeklyParent = await ctx.db.get('goals', args.parentId);
+    // Authorize the weekly parent before any depth or initiative check
+    const weeklyParent = await getOwnedGoal(ctx, userId, args.parentId);
     if (!weeklyParent) {
-      throw new Error('Parent goal not found');
+      throw new ConvexError({ code: 'NOT_FOUND', message: 'Parent goal not found' });
     }
     if (weeklyParent.depth !== 1) {
       throw new ConvexError({
@@ -659,17 +701,20 @@ export const createDailyGoal = mutation({
       await assertInitiativeOwnedByUser(ctx, userId, resolvedInitiativeId);
     }
 
-    // Get the quarterly parent goal
-    const quarterlyParentId = weeklyParent.parentId;
-    if (!quarterlyParentId) {
+    // Get the quarterly parent goal, authorized before its id enters the path
+    if (!weeklyParent.parentId) {
       throw new ConvexError({
         code: 'INVALID_STATE',
         message: 'Weekly goal has no quarterly parent',
       });
     }
+    const quarterlyParent = await getOwnedGoal(ctx, userId, weeklyParent.parentId);
+    if (!quarterlyParent) {
+      throw new ConvexError({ code: 'NOT_FOUND', message: 'Parent goal not found' });
+    }
 
     // Construct the path
-    const inPath = joinPath('/', quarterlyParentId, weeklyParent._id);
+    const inPath = joinPath('/', quarterlyParent._id, weeklyParent._id);
 
     // Validate the path
     if (!validateGoalPath(2, inPath)) {
@@ -1247,22 +1292,14 @@ export const getGoalDetails = query({
     const user = await requireLogin(ctx, sessionId);
     const userId = user._id;
 
-    // Get the goal
-    const goal = await ctx.db.get('goals', goalId);
+    // Get the goal; an inaccessible goal is indistinguishable from a missing one
+    const goal = await getOwnedGoal(ctx, userId, goalId);
     if (!goal) {
       return null;
     }
 
-    // Verify ownership
-    if (goal.userId !== userId) {
-      return null;
-    }
-
-    // Get domain if exists
-    let domain: Doc<'domains'> | null = null;
-    if (goal.domainId) {
-      domain = await ctx.db.get('domains', goal.domainId);
-    }
+    // Domain metadata is projected only when the caller owns the domain
+    const domain = await getOwnedDomain(ctx, userId, goal.domainId);
 
     // Get goal state for the most recent week (for quarterly goals)
     let state: { isStarred: boolean; isPinned: boolean } | null = null;
@@ -1300,23 +1337,10 @@ export const getGoalDetails = query({
       )
       .collect();
 
-    // Resolve parent and grandparent titles for breadcrumb context
-    let parentTitle: string | undefined;
-    let grandParentTitle: string | undefined;
-    let grandParentId: Id<'goals'> | undefined;
-    if (goal.parentId) {
-      const parent = await ctx.db.get('goals', goal.parentId);
-      if (parent) {
-        parentTitle = parent.title;
-        if (parent.parentId) {
-          const grandParent = await ctx.db.get('goals', parent.parentId);
-          if (grandParent) {
-            grandParentTitle = grandParent.title;
-            grandParentId = grandParent._id;
-          }
-        }
-      }
-    }
+    // Breadcrumb ancestors are projected only through owned links: a foreign parent hides
+    // both ancestors, while an owned parent with a foreign grandparent keeps only itself
+    const parent = await getOwnedGoal(ctx, userId, goal.parentId);
+    const grandParent = await getOwnedGoal(ctx, userId, parent?.parentId);
 
     return {
       _id: goal._id,
@@ -1328,11 +1352,11 @@ export const getGoalDetails = query({
       completedAt: goal.completedAt,
       dueDate: goal.dueDate,
       depth: goal.depth,
-      parentId: goal.parentId,
-      parentTitle,
-      grandParentTitle,
-      grandParentId,
-      domainId: goal.domainId,
+      parentId: parent?._id,
+      parentTitle: parent?.title,
+      grandParentTitle: grandParent?.title,
+      grandParentId: grandParent?._id,
+      domainId: domain?._id,
       initiativeId: goal.initiativeId,
       year: goal.year,
       quarter: goal.quarter,

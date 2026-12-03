@@ -575,8 +575,9 @@ describe('dashboard', () => {
       const ownQuarter = await createQuarterly(t, sessionA, 'A quarter');
       const foreignQuarter = await createQuarterly(t, sessionB, 'B quarter');
       const ownWeek = await createWeekly(t, sessionA, ownQuarter, 'A week');
-      await seedGoalFields(t, ownWeek, { parentId: foreignQuarter });
       const focal = await createDaily(t, sessionA, ownWeek, 'Focal');
+      // Legacy link added after creation: the owned week now points at a foreign quarter.
+      await seedGoalFields(t, ownWeek, { parentId: foreignQuarter });
 
       const detail = await t.query(api.dashboard.getGoalDetails, {
         sessionId: sessionA,
@@ -593,8 +594,9 @@ describe('dashboard', () => {
       const ownQuarter = await createQuarterly(t, sessionA, 'A quarter');
       const deletedQuarter = await deletedQuarterly(t, sessionA);
       const ownWeek = await createWeekly(t, sessionA, ownQuarter, 'A week');
-      await seedGoalFields(t, ownWeek, { parentId: deletedQuarter });
       const focal = await createDaily(t, sessionA, ownWeek, 'Focal');
+      // Legacy link added after creation: the owned week now points at a deleted quarter.
+      await seedGoalFields(t, ownWeek, { parentId: deletedQuarter });
 
       const detail = await t.query(api.dashboard.getGoalDetails, {
         sessionId: sessionA,
