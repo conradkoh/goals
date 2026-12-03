@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.5 - 2026-12-03
+
+### Changed
+
+- An empty `goals goal list` now explains itself on stderr: a note names the scope, the period (year, quarter and week where they apply) and the identity it read, and says that an empty list usually means a different period or account rather than no goals. stdout and the exit code are unchanged, for text (`No goals found.`) and `--json` (`[]`). Non-empty lists print no note.
+- `goals goal list` help and the bundled skill reference explain how to find the current year, quarter and ISO week (`date +%Y`, `date +%m`, `date +%V`, `date +%G`), what an empty list means, and use the current period in their examples.
+- `goals auth status` shows the account: an `Account` line with the email, or `anonymous (no email)`; `--json` gains `email` and `anonymous`. `goals auth login` names the account it stored, with the email when the approver has one. No token or credential handle is printed.
+
+Upgrade with `npm i -g goals-cli@latest`.
+
 ## 1.3.4 - 2026-12-03
 
 ### Fixed
