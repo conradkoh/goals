@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.3.3 - 2026-12-03
+
+### Fixed
+
+- `goals auth login` with no flags now uses the production custom Convex domain, `https://goals-site.duskfare.com`, as its Goals HTTP origin. The default webapp origin is unchanged. Upgrade with `npm i -g goals-cli@latest`; `--webapp-url` with `--convex-url` still works for self-hosted deployments.
+
 ## 1.3.2 - 2026-12-03
 
 ### Fixed
