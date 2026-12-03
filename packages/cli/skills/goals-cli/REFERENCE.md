@@ -203,12 +203,14 @@ goals goal list --scope daily --year <year> --quarter <quarter> --week <week>
 ### Recipe f: Create a quarterly goal with weekly and daily children
 
 Create the parent first and read its id from the `Created <scope> goal <id>.` line on stdout,
-then pass it as `--parent`. Weekly and daily goals default `--week` to the current ISO week.
+then pass it as `--parent`. The weekly and daily children pass the same `--week` as an explicit
+period: pick one week in the parent's quarter, from "Find the current period", and use that value
+for both child commands.
 
 ```bash
 goals goal create --scope quarterly --year <year> --quarter <quarter> --title "Ship the beta"
-goals goal create --scope weekly --parent <quarterly-goal-id> --title "Draft the launch"
-goals goal create --scope daily --parent <weekly-goal-id> --day tue --title "Call the printer"
+goals goal create --scope weekly --parent <quarterly-goal-id> --week <week> --title "Draft the launch"
+goals goal create --scope daily --parent <weekly-goal-id> --week <week> --day tue --title "Call the printer"
 ```
 
 ### Recipe g: Mark a daily task complete
