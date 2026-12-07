@@ -106,6 +106,32 @@ async function getOwnedGoal(
 }
 
 /**
+ * Reads one selected quarterly goal and rejects a bad selection.
+ *
+ * A goal that the caller does not own reports the same error as a missing goal.
+ */
+async function requireQuarterlyGoal(
+  ctx: Pick<QueryCtx, 'db'>,
+  userId: Id<'users'>,
+  goalId: Id<'goals'>
+): Promise<Doc<'goals'>> {
+  const goal = await getOwnedGoal(ctx, userId, goalId);
+  if (!goal) {
+    throw new ConvexError({
+      code: 'NOT_FOUND',
+      message: `Quarterly goal ${goalId} not found`,
+    });
+  }
+  if (goal.depth !== 0) {
+    throw new ConvexError({
+      code: 'INVALID_STATE',
+      message: `Goal ${goalId} is not a quarterly goal`,
+    });
+  }
+  return goal;
+}
+
+/**
  * Returns the domain when the caller owns it, otherwise null.
  * Used to project domain metadata, so inaccessible domains are never returned.
  */
@@ -136,45 +162,52 @@ async function assertSuppliedDomainOwned(
   }
 }
 
-async function buildQuarterlyGoalSummary(
+/**
+ * Reads every week of one quarter once.
+ *
+ * Convex counts every read in one function execution against one 16 MiB budget.
+ * Reading the quarter once per selected goal multiplies that budget by the goal
+ * count, so a summary query reads the quarter here and shares the result.
+ */
+async function getQuarterWeekTrees(
   ctx: QueryCtx,
-  userId: Id<'users'>,
-  goalId: Id<'goals'>,
-  year: number,
-  quarter: number
-): Promise<QuarterlyGoalSummary> {
-  const quarterlyGoal = await ctx.db.get('goals', goalId);
-  if (!quarterlyGoal || quarterlyGoal.userId !== userId) {
-    throw new ConvexError({
-      code: 'NOT_FOUND',
-      message: `Quarterly goal ${goalId} not found`,
-    });
-  }
-  if (quarterlyGoal.depth !== 0) {
-    throw new ConvexError({
-      code: 'INVALID_STATE',
-      message: `Goal ${goalId} is not a quarterly goal`,
-    });
-  }
-
-  const { weeks, startWeek, endWeek } = getQuarterWeeks(year, quarter);
-
-  const weekResults = await Promise.all(
-    weeks.map((weekNum) =>
+  args: { userId: Id<'users'>; year: number; quarter: number }
+): Promise<WeekGoalsTree[]> {
+  const { weeks } = getQuarterWeeks(args.year, args.quarter);
+  return await Promise.all(
+    weeks.map((weekNumber) =>
       getWeekGoalsTree(ctx, {
-        userId,
-        year,
-        quarter,
-        weekNumber: weekNum,
+        userId: args.userId,
+        year: args.year,
+        quarter: args.quarter,
+        weekNumber,
       })
     )
   );
+}
+
+/**
+ * Builds one quarterly goal summary from week trees that the caller already read.
+ *
+ * `quarterWeekTrees` must come from `getQuarterWeekTrees` for the same user, year
+ * and quarter. The builder never reads the quarter again, so one execution pays
+ * for one quarter read however many goals it summarises.
+ */
+async function buildQuarterlyGoalSummary(
+  ctx: QueryCtx,
+  quarterlyGoal: Doc<'goals'>,
+  year: number,
+  quarter: number,
+  quarterWeekTrees: WeekGoalsTree[]
+): Promise<QuarterlyGoalSummary> {
+  const goalId = quarterlyGoal._id;
+  const { startWeek, endWeek } = getQuarterWeeks(year, quarter);
 
   const weeklyGoalsByWeek: Record<number, ReturnType<typeof mapWeeklyGoal>[]> = {};
   let quarterlyGoalDetails: QuarterlyGoalSummary['quarterlyGoal'] | null = null;
   const allGoals: Doc<'goals'>[] = [quarterlyGoal];
 
-  for (const weekTree of weekResults) {
+  for (const weekTree of quarterWeekTrees) {
     const targetQuarterlyGoal = weekTree.quarterlyGoals.find((qg) => qg._id === goalId);
 
     if (targetQuarterlyGoal) {
@@ -1042,7 +1075,14 @@ export const getQuarterlyGoalSummary = query({
     const { sessionId, quarterlyGoalId, year, quarter } = args;
     const user = await requireLogin(ctx, sessionId);
 
-    return buildQuarterlyGoalSummary(ctx, user._id, quarterlyGoalId, year, quarter);
+    const quarterlyGoal = await requireQuarterlyGoal(ctx, user._id, quarterlyGoalId);
+    const quarterWeekTrees = await getQuarterWeekTrees(ctx, {
+      userId: user._id,
+      year,
+      quarter,
+    });
+
+    return buildQuarterlyGoalSummary(ctx, quarterlyGoal, year, quarter, quarterWeekTrees);
   },
 });
 
@@ -1121,9 +1161,19 @@ export const getQuarterSummary = query({
 
     const quarterlyGoalIds = selectedQuarterlyGoalIds || [];
 
+    // Validate the selection before the read, so a bad id fails fast.
+    const quarterlyGoalDocs = await Promise.all(
+      quarterlyGoalIds.map((goalId) => requireQuarterlyGoal(ctx, userId, goalId))
+    );
+
+    // Read every quarter week once and build every summary from that read.
+    // An empty selection must not read the quarter at all.
+    const quarterWeekTrees =
+      quarterlyGoalDocs.length > 0 ? await getQuarterWeekTrees(ctx, { userId, year, quarter }) : [];
+
     const quarterlyGoals = await Promise.all(
-      quarterlyGoalIds.map((goalId) =>
-        buildQuarterlyGoalSummary(ctx, userId, goalId, year, quarter)
+      quarterlyGoalDocs.map((quarterlyGoal) =>
+        buildQuarterlyGoalSummary(ctx, quarterlyGoal, year, quarter, quarterWeekTrees)
       )
     );
 
@@ -1170,7 +1220,8 @@ export const getInitiativeQuarterSummary = query({
     const userId = user._id;
     const { startWeek, endWeek } = getQuarterWeeks(year, quarter);
 
-    const initiatives = await Promise.all(
+    // Phase 1: resolve every initiative and its tagged quarterly goal ids.
+    const initiativeContexts = await Promise.all(
       selectedInitiativeIds.map(async (initiativeId) => {
         const initiative = await ctx.db.get('initiatives', initiativeId);
         if (!initiative || initiative.userId !== userId) {
@@ -1191,9 +1242,28 @@ export const getInitiativeQuarterSummary = query({
           .filter((goal) => goal.depth === 0 && goal.year === year && goal.quarter === quarter)
           .map((goal) => goal._id);
 
+        return { initiative, quarterlyGoalIds };
+      })
+    );
+
+    // Phase 2: read every quarter week once for all initiatives and goals.
+    const hasQuarterlyGoals = initiativeContexts.some(
+      (context) => context.quarterlyGoalIds.length > 0
+    );
+    const quarterWeekTrees = hasQuarterlyGoals
+      ? await getQuarterWeekTrees(ctx, { userId, year, quarter })
+      : [];
+
+    // Phase 3: build every tagged goal summary from the shared quarter read.
+    const initiatives = await Promise.all(
+      initiativeContexts.map(async ({ initiative, quarterlyGoalIds }) => {
+        const quarterlyGoalDocs = await Promise.all(
+          quarterlyGoalIds.map((goalId) => requireQuarterlyGoal(ctx, userId, goalId))
+        );
+
         const quarterlyGoals = await Promise.all(
-          quarterlyGoalIds.map((goalId) =>
-            buildQuarterlyGoalSummary(ctx, userId, goalId, year, quarter)
+          quarterlyGoalDocs.map((quarterlyGoal) =>
+            buildQuarterlyGoalSummary(ctx, quarterlyGoal, year, quarter, quarterWeekTrees)
           )
         );
 
@@ -1202,7 +1272,7 @@ export const getInitiativeQuarterSummary = query({
           userId,
           year,
           quarter,
-          (goal) => goal.initiativeId === initiativeId
+          (goal) => goal.initiativeId === initiative._id
         );
 
         return {
