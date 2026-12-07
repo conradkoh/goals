@@ -100,28 +100,32 @@ export function GoalBreadcrumb({ domain, quarter, year, weekNumber }: GoalBreadc
   return (
     <>
       <nav aria-label="Goal hierarchy" className="flex items-center gap-1 flex-wrap min-w-0 mb-1">
-        {segments.map((segment, index) => (
-          <span key={`${segment.type}-${index}`} className="flex items-center gap-1 min-w-0">
-            {index > 0 && (
-              <span className="text-[10px] text-muted-foreground/50 flex-shrink-0" aria-hidden>
-                {SEPARATOR}
-              </span>
-            )}
-            {segment.goalId ? (
-              <button
-                type="button"
-                onClick={() => setSelectedGoalId(segment.goalId!)}
-                className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate hover:text-foreground transition-colors cursor-pointer"
-              >
-                {segment.label}
-              </button>
-            ) : (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
-                {segment.label}
-              </span>
-            )}
-          </span>
-        ))}
+        {segments.map((segment, index) => {
+          const { goalId } = segment;
+
+          return (
+            <span key={`${segment.type}-${index}`} className="flex items-center gap-1 min-w-0">
+              {index > 0 && (
+                <span className="text-[10px] text-muted-foreground/50 flex-shrink-0" aria-hidden>
+                  {SEPARATOR}
+                </span>
+              )}
+              {goalId ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedGoalId(goalId)}
+                  className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate hover:text-foreground transition-colors cursor-pointer"
+                >
+                  {segment.label}
+                </button>
+              ) : (
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
+                  {segment.label}
+                </span>
+              )}
+            </span>
+          );
+        })}
       </nav>
 
       <StandaloneGoalModal

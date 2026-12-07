@@ -136,9 +136,9 @@ export const getFireGoalDetails = query({
               q
                 .eq('userId', userId)
                 .eq('goalId', g._id)
-                .eq('year', year!)
-                .eq('quarter', quarter!)
-                .eq('weekNumber', weekNumber!)
+                .eq('year', year)
+                .eq('quarter', quarter)
+                .eq('weekNumber', weekNumber)
             )
             .first();
           return { goalId: g._id, dayOfWeek: state?.daily?.dayOfWeek ?? null };

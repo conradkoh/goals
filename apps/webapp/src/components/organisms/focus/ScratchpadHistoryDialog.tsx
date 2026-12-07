@@ -36,10 +36,12 @@ function groupArchivesByDay(
     const dt = DateTime.fromMillis(archive.archivedAt);
     const dateKey = dt.toFormat('yyyy-MM-dd');
 
-    if (!groups.has(dateKey)) {
-      groups.set(dateKey, []);
+    const existingGroup = groups.get(dateKey);
+    if (existingGroup) {
+      existingGroup.push(archive);
+    } else {
+      groups.set(dateKey, [archive]);
     }
-    groups.get(dateKey)!.push(archive);
   }
 
   return Array.from(groups.entries()).map(([, items]) => {

@@ -16,6 +16,7 @@
     "modules/**/*",
     "src/**/*",
     "convex/**/*",
+    "errors.ts",
     "test.setup.ts",
     "vitest.config.mts"
   ],

@@ -35,8 +35,8 @@ import { ScratchpadNewDialog } from '@/components/organisms/focus/ScratchpadNewD
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
-import { useInitiatives } from '@/hooks/useInitiatives';
 import { useInitiativeColorMap } from '@/hooks/useInitiativeColorMap';
+import { useInitiatives } from '@/hooks/useInitiatives';
 import { useInitiativeTitleMap } from '@/hooks/useInitiativeTitleMap';
 import { useScratchpad } from '@/hooks/useScratchpad';
 import { useWeekData, WeekProvider } from '@/hooks/useWeek';
