@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactElement } from 'react';
 
-import { getFirstWeekOfQuarter } from '../utils';
 import { QuarterSelector, WeekSelector, YearSelector } from '../view/components';
 import { MainView } from '../view/MainView';
 
-import { getQuarterFromWeek } from '@/lib/date/iso-week';
+import { getFirstWeekOfQuarter, getQuarterFromWeek, type Quarter } from '@/lib/date/iso-week';
 
 /**
  * Weekly context selector variant.
@@ -31,11 +30,11 @@ export interface WeeklySelectorProps {
   /** Current year */
   year: number;
   /** Current quarter */
-  quarter: 1 | 2 | 3 | 4;
+  quarter: Quarter;
   /** Current week */
   week: number;
   /** Callback when user applies selection (quarter is for navigation to first week of quarter) */
-  onApply: (year: number, quarter: 1 | 2 | 3 | 4, week: number) => void;
+  onApply: (year: number, quarter: Quarter, week: number) => void;
 }
 
 export function WeeklySelector({
@@ -61,7 +60,7 @@ export function WeeklySelector({
   }, [open, year, quarter, week]);
 
   // Handle quarter change - navigates to first week of that quarter
-  const handleQuarterChange = (newQuarter: 1 | 2 | 3 | 4) => {
+  const handleQuarterChange = (newQuarter: Quarter) => {
     const firstWeek = getFirstWeekOfQuarter(newQuarter);
     setPendingQuarter(newQuarter);
     setPendingWeek(firstWeek);

@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { QuarterSelector, YearSelector } from '../view/components';
 import { MainView } from '../view/MainView';
 
+import type { Quarter } from '@/lib/date/iso-week';
+
 /**
  * Quarterly context selector variant.
  * Allows users to select year and quarter with an explicit Apply button.
@@ -26,9 +28,9 @@ export interface QuarterlySelectorProps {
   /** Current year */
   year: number;
   /** Current quarter (1-4) */
-  quarter: 1 | 2 | 3 | 4;
+  quarter: Quarter;
   /** Callback when user applies selection */
-  onApply: (year: number, quarter: 1 | 2 | 3 | 4) => void;
+  onApply: (year: number, quarter: Quarter) => void;
 }
 
 export function QuarterlySelector({

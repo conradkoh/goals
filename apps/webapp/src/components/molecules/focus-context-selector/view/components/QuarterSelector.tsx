@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { QUARTERS, type Quarter, isQuarter } from '@/lib/date/iso-week';
 
 /**
  * Quarter selector component for quarterly navigation.
@@ -18,21 +19,24 @@ import {
  */
 export interface QuarterSelectorProps {
   /** Currently selected quarter (1-4) */
-  value: 1 | 2 | 3 | 4;
+  value: Quarter;
   /** Callback when quarter changes */
-  onChange: (quarter: 1 | 2 | 3 | 4) => void;
+  onChange: (quarter: Quarter) => void;
 }
 
-const QUARTERS = [1, 2, 3, 4] as const;
-
 export function QuarterSelector({ value, onChange }: QuarterSelectorProps): ReactElement {
+  const handleValueChange = (quarter: string | null) => {
+    if (quarter == null) {
+      return;
+    }
+    const parsed = Number.parseInt(quarter, 10);
+    if (isQuarter(parsed)) {
+      onChange(parsed);
+    }
+  };
+
   return (
-    <Select
-      value={value.toString()}
-      onValueChange={(quarter) =>
-        quarter != null && onChange(Number.parseInt(quarter, 10) as 1 | 2 | 3 | 4)
-      }
-    >
+    <Select value={value.toString()} onValueChange={handleValueChange}>
       <SelectTrigger className="w-[100px]">
         <SelectValue placeholder="Quarter" />
       </SelectTrigger>

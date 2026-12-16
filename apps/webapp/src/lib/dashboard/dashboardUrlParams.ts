@@ -1,17 +1,17 @@
 import type { ViewMode } from '@/components/molecules/focus/constants';
 import { DayOfWeek } from '@/lib/constants';
-import { type Quarter, getQuarterFromWeek, getWeeksInYear, isQuarter } from '@/lib/date/iso-week';
+import {
+  FIRST_WEEK_BY_QUARTER,
+  NEXT_QUARTER,
+  PREVIOUS_QUARTER,
+  type Quarter,
+  getQuarterFromWeek,
+  getWeeksInYear,
+  isQuarter,
+} from '@/lib/date/iso-week';
 
 const VIEW_MODES: readonly ViewMode[] = ['daily', 'weekly', 'quarterly', 'focused'];
 const DATE_PARAM_KEYS = ['year', 'quarter', 'week', 'day'] as const;
-const FIRST_WEEK_BY_QUARTER: Record<Quarter, number> = {
-  1: 1,
-  2: 14,
-  3: 27,
-  4: 40,
-};
-const PREVIOUS_QUARTER: Record<Quarter, Quarter> = { 1: 4, 2: 1, 3: 2, 4: 3 };
-const NEXT_QUARTER: Record<Quarter, Quarter> = { 1: 2, 2: 3, 3: 4, 4: 1 };
 const QUARTER_YEAR_DELTA: Record<'previous' | 'next', Record<Quarter, -1 | 0 | 1>> = {
   previous: { 1: -1, 2: 0, 3: 0, 4: 0 },
   next: { 1: 0, 2: 0, 3: 0, 4: 1 },

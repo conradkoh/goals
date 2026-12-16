@@ -11,10 +11,13 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
-import { type Quarter, isQuarter } from '@/lib/date/iso-week';
-
-const NEXT_QUARTER: Record<Quarter, Quarter> = { 1: 2, 2: 3, 3: 4, 4: 1 };
-const PREVIOUS_QUARTER: Record<Quarter, Quarter> = { 1: 4, 2: 1, 3: 2, 4: 3 };
+import {
+  NEXT_QUARTER,
+  PREVIOUS_QUARTER,
+  QUARTERS,
+  type Quarter,
+  isQuarter,
+} from '@/lib/date/iso-week';
 
 /**
  * Props for the QuarterJumpDialog component.
@@ -105,7 +108,7 @@ export function QuarterJumpDialog({
     // Generate all quarters first
     const allQuarters: _QuarterOption[] = [];
     for (const year of years) {
-      for (const quarter of [1, 2, 3, 4] as const) {
+      for (const quarter of QUARTERS) {
         allQuarters.push({
           label: `Q${quarter} ${year}`,
           year,
