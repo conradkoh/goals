@@ -241,6 +241,34 @@ describe('buildDashboardViewSwitchHref', () => {
         '/app/daily?year=2026&week=24&day=3'
       );
     });
+
+    it('maps focused quarterly parameters to daily with the quarterly rule', () => {
+      expect(switchHref('year=2026&quarter=2', 'focused', 'daily')).toBe(
+        '/app/daily?year=2026&week=14&day=3'
+      );
+    });
+
+    it('keeps focused quarterly parameters when switching to quarterly', () => {
+      expect(switchHref('year=2026&quarter=2', 'focused', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=2'
+      );
+    });
+  });
+
+  describe('default /app redirect', () => {
+    it('keeps clean default redirects clean', () => {
+      expect(switchHref('', 'focused', 'quarterly')).toBe('/app/quarterly');
+      expect(switchHref('', 'focused', 'focused')).toBe('/app/focused');
+    });
+
+    it('maps date parameters to the default view', () => {
+      expect(switchHref('year=2026&week=24', 'focused', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=2'
+      );
+      expect(switchHref('year=2026&week=24', 'focused', 'focused')).toBe(
+        '/app/focused?year=2026&week=24'
+      );
+    });
   });
 
   describe('clean and partial URLs', () => {
@@ -336,15 +364,5 @@ describe('getLegacyViewModeRedirectHref', () => {
   it('returns null for invalid view-mode', () => {
     const params = new URLSearchParams('view-mode=invalid');
     expect(getLegacyViewModeRedirectHref(params, defaults)).toBeNull();
-  });
-
-  it('maps /app default redirect date parameters to the default view', () => {
-    const params = new URLSearchParams('year=2026&week=24');
-    expect(buildDashboardViewSwitchHref(params, 'focused', 'quarterly', defaults)).toBe(
-      '/app/quarterly?year=2026&quarter=2'
-    );
-    expect(buildDashboardViewSwitchHref(params, 'focused', 'focused', defaults)).toBe(
-      '/app/focused?year=2026&week=24'
-    );
   });
 });

@@ -139,6 +139,12 @@ describe('DashboardProvider view switches', () => {
 
     expect(navigationMocks.replace).not.toHaveBeenCalled();
   });
+
+  it('does not navigate when a clean URL switches to its current view', () => {
+    triggerViewSwitch('/app/weekly', '', 'weekly');
+
+    expect(navigationMocks.replace).not.toHaveBeenCalled();
+  });
 });
 
 describe('DashboardProvider week-based quarter resolution', () => {
@@ -155,6 +161,12 @@ describe('DashboardProvider week-based quarter resolution', () => {
 
     expect(result.current.selectedYear).toBe(2026);
     expect(result.current.selectedWeek).toBe(24);
+    expect(result.current.selectedQuarter).toBe(2);
+  });
+
+  it('resolves the first week of a quarter to that quarter', () => {
+    const { result } = renderDashboardAt('/app/weekly', 'year=2026&week=14');
+
     expect(result.current.selectedQuarter).toBe(2);
   });
 
