@@ -1,6 +1,6 @@
 import type { Doc, Id } from '@workspace/backend/convex/_generated/dataModel';
 import { Check, ChevronsUpDown, Edit2, Plus, Trash2 } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -138,6 +138,25 @@ function DomainSelectorCommandContent({
   onDomainCreate,
   onSelect,
 }: DomainSelectorCommandContentProps) {
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') {
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    const commandRoot = event.currentTarget.closest('[data-slot="command"]');
+    const activeRow = commandRoot?.querySelector(
+      '[data-slot="command-item"][data-selected="true"]'
+    );
+    if (!activeRow || activeRow.hasAttribute('hidden')) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
@@ -149,7 +168,12 @@ function DomainSelectorCommandContent({
       }}
     >
       <Command className="h-auto min-h-0 flex-1 gap-0">
-        <CommandInput placeholder="Search domains..." aria-label="Search domains" autoFocus />
+        <CommandInput
+          placeholder="Search domains..."
+          aria-label="Search domains"
+          autoFocus
+          onKeyDown={handleSearchKeyDown}
+        />
         <CommandList
           id={listboxId}
           role="listbox"
@@ -223,6 +247,7 @@ export function DomainSelector({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const selectedDomain = domains.find((d) => d._id === selectedDomainId);
+  const effectiveSelectedDomainId = selectedDomain?._id ?? null;
 
   const handleSelect = (domainId: Id<'domains'> | null) => {
     shouldRestoreFocusRef.current = true;
@@ -345,7 +370,7 @@ export function DomainSelector({
             >
               <DomainSelectorCommandContent
                 domains={domains}
-                selectedDomainId={selectedDomainId}
+                selectedDomainId={effectiveSelectedDomainId}
                 listboxId={listboxId}
                 allowCreate={allowCreate}
                 onDomainCreate={onDomainCreate}
