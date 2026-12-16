@@ -112,6 +112,14 @@ describe('DashboardProvider view switches', () => {
     });
   });
 
+  it('applies the quarterly mapping when leaving focused with quarter and stale day parameters', () => {
+    triggerViewSwitch('/app/focused', 'year=2026&quarter=2&day=4', 'weekly');
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?year=2026&week=14', {
+      scroll: false,
+    });
+  });
+
   it('keeps clean URLs clean when switching views', () => {
     triggerViewSwitch('/app/daily', '', 'weekly');
 

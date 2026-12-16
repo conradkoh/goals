@@ -230,6 +230,18 @@ describe('buildDashboardViewSwitchHref', () => {
       );
     });
 
+    it('maps focused quarter with stale day by quarterly rules and drops the day', () => {
+      expect(switchHref('year=2026&quarter=2&day=4', 'focused', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=14'
+      );
+      expect(switchHref('year=2026&quarter=2&day=4', 'focused', 'daily')).toBe(
+        '/app/daily?year=2026&week=14&day=3'
+      );
+      expect(switchHref('year=2026&quarter=2&day=4', 'focused', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=2'
+      );
+    });
+
     it('derives quarter from the week when focused has a stale quarter', () => {
       expect(switchHref('year=2026&week=27&quarter=2', 'focused', 'quarterly')).toBe(
         '/app/quarterly?year=2026&quarter=3'
@@ -290,6 +302,18 @@ describe('buildDashboardViewSwitchHref', () => {
         '/app/quarterly?year=2026&quarter=4'
       );
     });
+
+    it('treats non-digit parameter values as absent and uses fallbacks', () => {
+      expect(switchHref('year=2026&week=24abc', 'weekly', 'daily')).toBe(
+        '/app/daily?year=2026&week=51&day=3'
+      );
+      expect(switchHref('year=2026&week=24&day=5abc', 'weekly', 'daily')).toBe(
+        '/app/daily?year=2026&week=24&day=3'
+      );
+      expect(switchHref('year=2026&quarter=2abc', 'quarterly', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=51'
+      );
+    });
   });
 });
 
@@ -315,6 +339,13 @@ describe('getLegacyViewModeRedirectHref', () => {
 
   it('maps legacy weekly date parameters to quarterly', () => {
     const params = new URLSearchParams('view-mode=quarterly&year=2026&week=24');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
+      '/app/quarterly?year=2026&quarter=2'
+    );
+  });
+
+  it('maps legacy quarterly quarter with stale day to the same quarter and drops the day', () => {
+    const params = new URLSearchParams('view-mode=quarterly&year=2026&quarter=2&day=4');
     expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
       '/app/quarterly?year=2026&quarter=2'
     );

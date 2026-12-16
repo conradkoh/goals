@@ -64,8 +64,12 @@ function parsePositiveInt(value: string | null): number | undefined {
     return undefined;
   }
 
+  if (!/^\d{1,15}$/.test(value)) {
+    return undefined;
+  }
+
   const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) {
+  if (parsed < 1) {
     return undefined;
   }
 
@@ -129,12 +133,7 @@ function resolveDateState(
   }
 
   const quarter = parsed.quarter;
-  if (
-    sourceViewMode === 'focused' &&
-    quarter !== undefined &&
-    !parsed.hasWeek &&
-    parsed.day === undefined
-  ) {
+  if (sourceViewMode === 'focused' && quarter !== undefined && !parsed.hasWeek) {
     return { kind: 'quarter', year: parsed.year, quarter };
   }
 
