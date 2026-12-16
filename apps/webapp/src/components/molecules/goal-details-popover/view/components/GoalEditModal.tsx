@@ -209,8 +209,8 @@ export function GoalEditModal({ isOpen, goal, onSave, onClose }: GoalEditModalPr
               <label className="text-sm font-medium">Domain</label>
               <DomainSelector
                 domains={domains}
-                selectedDomainId={editDomainId === null ? null : editDomainId}
-                onDomainChange={(domainId) => setEditDomainId(domainId as Id<'domains'> | null)}
+                selectedDomainId={editDomainId}
+                onDomainChange={setEditDomainId}
                 onDomainCreate={async (name, description, color) => {
                   const newDomainId = await createDomain(name, description, color);
                   setEditDomainId(newDomainId);
@@ -222,7 +222,6 @@ export function GoalEditModal({ isOpen, goal, onSave, onClose }: GoalEditModalPr
                 onDomainDelete={deleteDomain}
                 allowCreate={true}
                 allowEdit={true}
-                placeholder="Select a domain..."
                 className="w-full"
                 portalled={false}
               />

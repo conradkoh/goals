@@ -389,7 +389,7 @@ export function AdhocGoalsSection({
             <DomainSelector
               domains={domains}
               selectedDomainId={selectedDomainId}
-              onDomainChange={(value) => setSelectedDomainId(value as Id<'domains'> | null)}
+              onDomainChange={setSelectedDomainId}
               onDomainCreate={handleDomainCreate}
               onDomainUpdate={async (domainId, name, description, color) => {
                 await updateDomain(domainId, { name, description, color });
@@ -397,7 +397,6 @@ export function AdhocGoalsSection({
               onDomainDelete={async (domainId) => {
                 await deleteDomain(domainId);
               }}
-              placeholder="Select domain (optional)"
             />
           </div>
           {isCreating && (

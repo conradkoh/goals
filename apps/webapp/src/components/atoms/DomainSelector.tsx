@@ -44,8 +44,8 @@ const COLOR_PRESETS = [
 
 interface DomainSelectorProps {
   domains: Doc<'domains'>[];
-  selectedDomainId?: string | null;
-  onDomainChange: (domainId: string | null) => void;
+  selectedDomainId?: Id<'domains'> | null;
+  onDomainChange: (domainId: Id<'domains'> | null) => void;
   onDomainCreate?: (name: string, description?: string, color?: string) => Promise<Id<'domains'>>;
   onDomainUpdate?: (
     domainId: Id<'domains'>,
@@ -94,8 +94,8 @@ function DomainSelectorOption({
   onSelect,
 }: {
   domain: Doc<'domains'>;
-  selectedDomainId?: string | null;
-  onSelect: (value: string) => void;
+  selectedDomainId?: Id<'domains'> | null;
+  onSelect: (domainId: Id<'domains'>) => void;
 }) {
   const isSelected = selectedDomainId != null && selectedDomainId === domain._id;
 
@@ -123,11 +123,11 @@ function DomainSelectorOption({
 
 interface DomainSelectorCommandContentProps {
   domains: Doc<'domains'>[];
-  selectedDomainId?: string | null;
+  selectedDomainId?: Id<'domains'> | null;
   listboxId: string;
   allowCreate: boolean;
   onDomainCreate?: DomainSelectorProps['onDomainCreate'];
-  onSelect: (value: string) => void;
+  onSelect: (domainId: Id<'domains'> | null) => void;
 }
 
 function DomainSelectorCommandContent({
@@ -164,8 +164,8 @@ function DomainSelectorCommandContent({
           </CommandEmpty>
           <CommandGroup className="p-0">
             <CommandItem
-              value="uncategorized __none__"
-              onSelect={() => onSelect('__none__')}
+              value="uncategorized"
+              onSelect={() => onSelect(null)}
               className="min-h-9 items-start gap-2 px-2 py-2"
             >
               <Check
@@ -224,9 +224,9 @@ export function DomainSelector({
 
   const selectedDomain = domains.find((d) => d._id === selectedDomainId);
 
-  const handleSelect = (value: string) => {
+  const handleSelect = (domainId: Id<'domains'> | null) => {
     shouldRestoreFocusRef.current = true;
-    onDomainChange(value === '__none__' ? null : value);
+    onDomainChange(domainId);
     setOpen(false);
   };
 
