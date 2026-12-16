@@ -16,7 +16,7 @@ import {
   getViewModeFromPathname,
   type DashboardUrlUpdates,
 } from '@/lib/dashboard/dashboardUrlParams';
-import { getWeeksInYear } from '@/lib/date/iso-week';
+import { getQuarterFromWeek, getWeeksInYear } from '@/lib/date/iso-week';
 
 export const useDashboard = () => {
   const val = useContext(DashboardContext);
@@ -89,18 +89,11 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
 
   const yearParam = searchParams.get('year');
   const quarterParam = searchParams.get('quarter');
+  const weekFromUrl = searchParams.get('week');
+  const dayFromUrl = searchParams.get('day');
 
   // Single year parameter - always represents ISO week year
   const selectedYear = yearParam ? Number.parseInt(yearParam) : currentYear;
-  const selectedQuarter = quarterParam
-    ? (Number.parseInt(quarterParam) as 1 | 2 | 3 | 4)
-    : currentQuarter;
-
-  // Get quarter week info
-  const { currentWeekNumber, startWeek, endWeek } = useQuarterWeekInfo(
-    selectedYear,
-    selectedQuarter
-  );
 
   // Get view mode from pathname or use default based on screen size
   const defaultViewMode: ViewMode = isMobile ? 'focused' : 'quarterly';
@@ -108,11 +101,24 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
   const viewMode = pathViewMode ?? defaultViewMode;
 
   // Get selected week from URL or use current week
-  const weekFromUrl = searchParams.get('week');
-  const selectedWeek = weekFromUrl ? Number.parseInt(weekFromUrl) : currentWeekNumber;
+  const selectedWeek = weekFromUrl ? Number.parseInt(weekFromUrl) : currentDate.weekNumber;
+
+  // Weekly and daily views resolve their quarter from the selected week so the
+  // week's goals and labels use the week-based quarter.
+  const selectedQuarter: 1 | 2 | 3 | 4 =
+    viewMode === 'weekly' || viewMode === 'daily'
+      ? getQuarterFromWeek(selectedWeek)
+      : quarterParam
+        ? (Number.parseInt(quarterParam) as 1 | 2 | 3 | 4)
+        : currentQuarter;
+
+  // Get quarter week info
+  const { currentWeekNumber, startWeek, endWeek } = useQuarterWeekInfo(
+    selectedYear,
+    selectedQuarter
+  );
 
   // Get day from URL or use current day
-  const dayFromUrl = searchParams.get('day');
   const selectedDayOfWeek = dayFromUrl
     ? (Number.parseInt(dayFromUrl) as DayOfWeek)
     : (currentDate.weekday as DayOfWeek);
