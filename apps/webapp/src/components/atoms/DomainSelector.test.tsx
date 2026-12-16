@@ -28,9 +28,20 @@ beforeAll(() => {
 const USER_ID = 'users:test' as Id<'users'>;
 const LONG_DOMAIN_NAME = 'Quarterly Planning, Budgeting, and Cross-Team Operations Reviews';
 
+// Convex document ids are branded strings; tests build fixtures from literal ids.
+function makeDomainId(value: string): Id<'domains'> {
+  return value as Id<'domains'>;
+}
+
+const homeId = makeDomainId('domains:home');
+const healthId = makeDomainId('domains:health');
+const longId = makeDomainId('domains:long');
+const missingId = makeDomainId('domains:missing');
+const newDomainId = makeDomainId('domains:new');
+
 const domains = [
   {
-    _id: 'domains:home' as Id<'domains'>,
+    _id: homeId,
     _creationTime: 1,
     userId: USER_ID,
     name: 'Home Maintenance',
@@ -38,7 +49,7 @@ const domains = [
     color: '#34C759',
   },
   {
-    _id: 'domains:health' as Id<'domains'>,
+    _id: healthId,
     _creationTime: 2,
     userId: USER_ID,
     name: 'Health & Fitness',
@@ -46,7 +57,7 @@ const domains = [
     color: '#FF3B30',
   },
   {
-    _id: 'domains:long' as Id<'domains'>,
+    _id: longId,
     _creationTime: 3,
     userId: USER_ID,
     name: LONG_DOMAIN_NAME,
@@ -65,18 +76,18 @@ function getListbox(): HTMLElement {
 
 function getRowByText(text: string): HTMLElement {
   const row = within(getListbox()).getByText(text).closest('[data-slot="command-item"]');
-  if (!row) {
+  if (!(row instanceof HTMLElement)) {
     throw new Error(`Command item row not found for ${text}`);
   }
-  return row as HTMLElement;
+  return row;
 }
 
 function getPopup(): HTMLElement {
   const popup = document.querySelector('[data-slot="popover-content"]');
-  if (!popup) {
+  if (!(popup instanceof HTMLElement)) {
     throw new Error('Popover content not found');
   }
-  return popup as HTMLElement;
+  return popup;
 }
 
 async function openSelector(): Promise<HTMLElement> {
@@ -131,7 +142,7 @@ describe('DomainSelector', () => {
     unmount();
 
     const { unmount: unmountSelected } = render(
-      <DomainSelector domains={domains} selectedDomainId="domains:home" onDomainChange={vi.fn()} />
+      <DomainSelector domains={domains} selectedDomainId={homeId} onDomainChange={vi.fn()} />
     );
 
     const selectedCombobox = getCombobox();
@@ -143,11 +154,7 @@ describe('DomainSelector', () => {
     unmountSelected();
 
     render(
-      <DomainSelector
-        domains={domains}
-        selectedDomainId="domains:missing"
-        onDomainChange={vi.fn()}
-      />
+      <DomainSelector domains={domains} selectedDomainId={missingId} onDomainChange={vi.fn()} />
     );
     expect(getCombobox()).toHaveTextContent('Uncategorized');
   });
@@ -173,7 +180,7 @@ describe('DomainSelector', () => {
   });
 
   it('filters case-insensitively by every word and shows the empty state with the optional create hint', async () => {
-    const onDomainCreate = vi.fn(async () => 'domains:new' as Id<'domains'>);
+    const onDomainCreate = vi.fn(async () => newDomainId);
     const { unmount } = render(
       <DomainSelector
         domains={domains}
@@ -222,7 +229,7 @@ describe('DomainSelector', () => {
 
     await waitFor(() => {
       expect(onDomainChange).toHaveBeenCalledTimes(1);
-      expect(onDomainChange).toHaveBeenCalledWith('domains:home');
+      expect(onDomainChange).toHaveBeenCalledWith(homeId);
       expect(screen.queryByPlaceholderText('Search domains...')).not.toBeInTheDocument();
       expect(getCombobox()).toHaveFocus();
     });
@@ -260,7 +267,7 @@ describe('DomainSelector', () => {
     fireEvent.keyDown(search, { key: 'Enter' });
     await waitFor(() => {
       expect(onDomainChange).toHaveBeenCalledTimes(1);
-      expect(onDomainChange).toHaveBeenCalledWith('domains:home');
+      expect(onDomainChange).toHaveBeenCalledWith(homeId);
       expect(screen.queryByPlaceholderText('Search domains...')).not.toBeInTheDocument();
       expect(getCombobox()).toHaveFocus();
     });
@@ -313,7 +320,7 @@ describe('DomainSelector', () => {
       <div data-testid="parent">
         <DomainSelector
           domains={domains}
-          selectedDomainId="domains:home"
+          selectedDomainId={homeId}
           onDomainChange={onDomainChange}
           portalled={false}
         />
@@ -336,7 +343,7 @@ describe('DomainSelector', () => {
 
   it('truncates only the trigger label and renders full wrapping row labels in the popup', async () => {
     const { unmount } = render(
-      <DomainSelector domains={domains} selectedDomainId="domains:long" onDomainChange={vi.fn()} />
+      <DomainSelector domains={domains} selectedDomainId={longId} onDomainChange={vi.fn()} />
     );
 
     const triggerLabel = getCombobox().querySelector('span.min-w-0.truncate');
@@ -450,10 +457,10 @@ describe('DomainSelector', () => {
     function CreateGoalInputHarness({
       onSubmit,
     }: {
-      onSubmit: (title: string, domainId: string | null) => void;
+      onSubmit: (title: string, domainId: Id<'domains'> | null) => void;
     }) {
       const [title, setTitle] = useState('');
-      const [domainId, setDomainId] = useState<string | null>(null);
+      const [domainId, setDomainId] = useState<Id<'domains'> | null>(null);
       return (
         <CreateGoalInput
           placeholder="Add an adhoc task..."
@@ -466,8 +473,8 @@ describe('DomainSelector', () => {
               <DomainSelector
                 domains={domains}
                 selectedDomainId={domainId}
-                onDomainChange={(value) => setDomainId(value)}
-                onDomainCreate={async () => 'domains:new' as Id<'domains'>}
+                onDomainChange={setDomainId}
+                onDomainCreate={async () => newDomainId}
               />
             </div>
           </div>
@@ -507,7 +514,7 @@ describe('DomainSelector', () => {
 
     fireEvent.keyDown(titleInput, { key: 'Enter' });
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit).toHaveBeenCalledWith('Buy filters', 'domains:home');
+    expect(onSubmit).toHaveBeenCalledWith('Buy filters', homeId);
   });
 
   it('keeps create and edit domain dialogs and resets selection after delete', async () => {
@@ -516,7 +523,7 @@ describe('DomainSelector', () => {
     const { unmount } = render(
       <DomainSelector
         domains={domains}
-        selectedDomainId="domains:home"
+        selectedDomainId={homeId}
         onDomainChange={onDomainChange}
         onDomainCreate={vi.fn()}
         onDomainUpdate={vi.fn()}
@@ -534,7 +541,7 @@ describe('DomainSelector', () => {
     render(
       <DomainSelector
         domains={domains}
-        selectedDomainId="domains:home"
+        selectedDomainId={homeId}
         onDomainChange={onDomainChange}
         onDomainCreate={vi.fn()}
         onDomainUpdate={vi.fn()}
@@ -547,7 +554,7 @@ describe('DomainSelector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Domain' }));
 
     await waitFor(() => {
-      expect(onDomainDelete).toHaveBeenCalledWith('domains:home');
+      expect(onDomainDelete).toHaveBeenCalledWith(homeId);
       expect(onDomainChange).toHaveBeenCalledWith(null);
     });
   });
