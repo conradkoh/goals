@@ -312,6 +312,7 @@ export function GoalEditPopover({
             allowEdit={true}
             placeholder="Select a domain..."
             className="w-full"
+            portalled={false}
           />
         </div>
       )}

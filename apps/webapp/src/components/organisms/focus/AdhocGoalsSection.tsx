@@ -385,7 +385,7 @@ export function AdhocGoalsSection({
         onEscape={handleEscape}
       >
         <div className="flex gap-2 items-center">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <DomainSelector
               domains={domains}
               selectedDomainId={selectedDomainId}

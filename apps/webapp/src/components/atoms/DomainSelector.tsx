@@ -1,8 +1,16 @@
 import type { Doc, Id } from '@workspace/backend/convex/_generated/dataModel';
-import { Edit2, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronsUpDown, Edit2, Plus, Trash2 } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import {
   Dialog,
   DialogContent,
@@ -13,13 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
@@ -54,8 +56,146 @@ interface DomainSelectorProps {
   onDomainDelete?: (domainId: Id<'domains'>) => Promise<void>;
   allowCreate?: boolean;
   allowEdit?: boolean;
+  /** @deprecated Retained for caller compatibility; no selection renders as "Uncategorized". */
   placeholder?: string;
   className?: string;
+  /**
+   * Render the popup in document.body (default true). Use false inside dialogs so
+   * Safari can focus the search input; popup width becomes the trigger width.
+   */
+  portalled?: boolean;
+}
+
+function DomainSelectorTriggerLabel({ selectedDomain }: { selectedDomain?: Doc<'domains'> }) {
+  if (selectedDomain) {
+    return (
+      <>
+        <span
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ backgroundColor: selectedDomain.color || COLOR_PRESETS[7].value }}
+          aria-hidden
+        />
+        <span className="min-w-0 truncate">{selectedDomain.name}</span>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <span className="h-2 w-2 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />
+      <span className="min-w-0 truncate text-muted-foreground">Uncategorized</span>
+    </>
+  );
+}
+
+function DomainSelectorOption({
+  domain,
+  selectedDomainId,
+  onSelect,
+}: {
+  domain: Doc<'domains'>;
+  selectedDomainId?: string | null;
+  onSelect: (value: string) => void;
+}) {
+  const isSelected = selectedDomainId != null && selectedDomainId === domain._id;
+
+  return (
+    <CommandItem
+      value={domain.name}
+      onSelect={() => onSelect(domain._id)}
+      className="min-h-9 items-start gap-2 px-2 py-2"
+    >
+      <Check
+        className={cn('mt-0.5 h-4 w-4 shrink-0', isSelected ? 'opacity-100' : 'opacity-0')}
+        aria-hidden
+      />
+      <span
+        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: domain.color || COLOR_PRESETS[7].value }}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1 whitespace-normal break-words text-left leading-5">
+        {domain.name}
+      </span>
+    </CommandItem>
+  );
+}
+
+interface DomainSelectorCommandContentProps {
+  domains: Doc<'domains'>[];
+  selectedDomainId?: string | null;
+  listboxId: string;
+  allowCreate: boolean;
+  onDomainCreate?: DomainSelectorProps['onDomainCreate'];
+  onSelect: (value: string) => void;
+}
+
+function DomainSelectorCommandContent({
+  domains,
+  selectedDomainId,
+  listboxId,
+  allowCreate,
+  onDomainCreate,
+  onSelect,
+}: DomainSelectorCommandContentProps) {
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <Command className="h-auto min-h-0 flex-1 gap-0">
+        <CommandInput placeholder="Search domains..." aria-label="Search domains" autoFocus />
+        <CommandList
+          id={listboxId}
+          role="listbox"
+          aria-label="Domains"
+          className="h-auto min-h-0 flex-1 overflow-y-auto p-1"
+        >
+          <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">No domains found.</p>
+            {allowCreate && onDomainCreate && (
+              <p className="mt-1 text-xs">Use the + button to create a domain.</p>
+            )}
+          </CommandEmpty>
+          <CommandGroup className="p-0">
+            <CommandItem
+              value="uncategorized __none__"
+              onSelect={() => onSelect('__none__')}
+              className="min-h-9 items-start gap-2 px-2 py-2"
+            >
+              <Check
+                className={cn(
+                  'mt-0.5 h-4 w-4 shrink-0',
+                  selectedDomainId == null ? 'opacity-100' : 'opacity-0'
+                )}
+                aria-hidden
+              />
+              <span
+                className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-muted-foreground/40"
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 whitespace-normal break-words text-left leading-5 text-muted-foreground">
+                Uncategorized
+              </span>
+            </CommandItem>
+            {domains.map((domain) => (
+              <DomainSelectorOption
+                key={domain._id}
+                domain={domain}
+                selectedDomainId={selectedDomainId}
+                onSelect={onSelect}
+              />
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </div>
+  );
 }
 
 export function DomainSelector({
@@ -67,9 +207,13 @@ export function DomainSelector({
   onDomainDelete,
   allowCreate = true,
   allowEdit = true,
-  placeholder = 'Select a domain...',
   className,
+  portalled = true,
 }: DomainSelectorProps) {
+  const [open, setOpen] = useState(false);
+  const listboxId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const shouldRestoreFocusRef = useRef(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [newDomainName, setNewDomainName] = useState('');
@@ -79,6 +223,12 @@ export function DomainSelector({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const selectedDomain = domains.find((d) => d._id === selectedDomainId);
+
+  const handleSelect = (value: string) => {
+    shouldRestoreFocusRef.current = true;
+    onDomainChange(value === '__none__' ? null : value);
+    setOpen(false);
+  };
 
   const handleCreateDomain = async () => {
     if (!newDomainName.trim() || !onDomainCreate) return;
@@ -142,31 +292,68 @@ export function DomainSelector({
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-2">
-        <Select
-          value={selectedDomainId || '__none__'}
-          onValueChange={(value) => onDomainChange(value === '__none__' ? null : value)}
-        >
-          <SelectTrigger className={className}>
-            <SelectValue placeholder={placeholder} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none__" className="text-muted-foreground">
-              Uncategorized
-            </SelectItem>
-            {domains.map((domain) => (
-              <SelectItem key={domain._id} value={domain._id}>
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-2 h-2 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: domain.color || COLOR_PRESETS[7].value }}
-                  />
-                  <span className="truncate">{domain.name}</span>
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1">
+          <Popover
+            modal
+            open={open}
+            onOpenChange={(nextOpen, eventDetails) => {
+              if (nextOpen) {
+                shouldRestoreFocusRef.current = false;
+              } else if (eventDetails.reason === 'escape-key') {
+                shouldRestoreFocusRef.current = true;
+              }
+              setOpen(nextOpen);
+            }}
+            onOpenChangeComplete={(nextOpen) => {
+              if (!nextOpen && shouldRestoreFocusRef.current) {
+                shouldRestoreFocusRef.current = false;
+                triggerRef.current?.focus();
+              }
+            }}
+          >
+            <PopoverTrigger
+              ref={triggerRef}
+              type="button"
+              role="combobox"
+              aria-label="Domain"
+              aria-expanded={open}
+              aria-haspopup="listbox"
+              aria-controls={open ? listboxId : undefined}
+              className={cn(
+                buttonVariants({ variant: 'outline' }),
+                'h-9 min-w-0 flex-1 shrink justify-between gap-1.5 px-2.5 text-left font-normal',
+                className
+              )}
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <DomainSelectorTriggerLabel selectedDomain={selectedDomain} />
+              </span>
+              <ChevronsUpDown className="ml-1 h-4 w-4 shrink-0 opacity-50" aria-hidden />
+            </PopoverTrigger>
+            <PopoverContent
+              portalled={portalled}
+              align="start"
+              side="bottom"
+              sideOffset={4}
+              className={cn(
+                'max-h-[min(26rem,var(--available-height))] max-w-[calc(100vw-1rem)] overflow-hidden p-0',
+                portalled
+                  ? 'w-[max(var(--anchor-width),min(28rem,calc(100vw-1rem)))]'
+                  : 'w-[var(--anchor-width)]'
+              )}
+            >
+              <DomainSelectorCommandContent
+                domains={domains}
+                selectedDomainId={selectedDomainId}
+                listboxId={listboxId}
+                allowCreate={allowCreate}
+                onDomainCreate={onDomainCreate}
+                onSelect={handleSelect}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
 
         {allowEdit && selectedDomain && onDomainUpdate && onDomainDelete && (
           <Button
@@ -175,6 +362,7 @@ export function DomainSelector({
             onClick={handleEditClick}
             className="flex-shrink-0"
             title="Edit domain"
+            aria-label="Edit domain"
           >
             <Edit2 className="h-4 w-4" />
           </Button>
@@ -187,6 +375,7 @@ export function DomainSelector({
             onClick={() => setIsCreateDialogOpen(true)}
             className="flex-shrink-0"
             title="Create new domain"
+            aria-label="Create new domain"
           >
             <Plus className="h-4 w-4" />
           </Button>

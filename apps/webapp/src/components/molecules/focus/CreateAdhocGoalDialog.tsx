@@ -225,6 +225,7 @@ export function CreateAdhocGoalDialog({
               onDomainUpdate={handleDomainUpdate}
               onDomainDelete={handleDomainDelete}
               placeholder="Select domain (optional)"
+              portalled={false}
             />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3 shadow-sm">

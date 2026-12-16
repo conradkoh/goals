@@ -167,6 +167,7 @@ export function AdhocGoalForm({
           onDomainUpdate={onDomainUpdate}
           onDomainDelete={onDomainDelete}
           placeholder="Select a domain (optional)"
+          portalled={false}
         />
       </div>
 

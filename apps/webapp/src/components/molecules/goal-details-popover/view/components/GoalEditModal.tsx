@@ -224,6 +224,7 @@ export function GoalEditModal({ isOpen, goal, onSave, onClose }: GoalEditModalPr
                 allowEdit={true}
                 placeholder="Select a domain..."
                 className="w-full"
+                portalled={false}
               />
             </div>
           )}
