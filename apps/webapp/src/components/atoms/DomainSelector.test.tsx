@@ -153,10 +153,21 @@ describe('DomainSelector', () => {
 
     unmountSelected();
 
-    render(
+    const { unmount: unmountMissing } = render(
       <DomainSelector domains={domains} selectedDomainId={missingId} onDomainChange={vi.fn()} />
     );
     expect(getCombobox()).toHaveTextContent('Uncategorized');
+    await openSelector();
+    const missingListbox = getListbox();
+    const missingUncategorizedRow = within(missingListbox)
+      .getByText('Uncategorized')
+      .closest('[data-slot="command-item"]');
+    expect(missingUncategorizedRow?.querySelector('svg')).toHaveClass('opacity-100');
+    const missingHomeRow = within(missingListbox)
+      .getByText('Home Maintenance')
+      .closest('[data-slot="command-item"]');
+    expect(missingHomeRow?.querySelector('svg')).toHaveClass('opacity-0');
+    unmountMissing();
   });
 
   it('opens a focused search input and exposes combobox and listbox roles and labels', async () => {
@@ -281,6 +292,81 @@ describe('DomainSelector', () => {
       expect(getCombobox()).toHaveFocus();
     });
     expect(onDomainChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not select or close on Enter when the active row is filtered out, and selects a visible active row', async () => {
+    const onDomainChange = vi.fn();
+    render(
+      <DomainSelector domains={domains} selectedDomainId={null} onDomainChange={onDomainChange} />
+    );
+
+    const search = await openSelector();
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    await waitFor(() => {
+      expect(getRowByText('Uncategorized')).toHaveAttribute('data-selected', 'true');
+    });
+
+    fireEvent.change(search, { target: { value: 'zzzz' } });
+    await waitFor(() => {
+      expect(within(getListbox()).getByText('No domains found.')).toBeVisible();
+    });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByPlaceholderText('Search domains...')).toBeInTheDocument();
+    expect(onDomainChange).not.toHaveBeenCalled();
+
+    fireEvent.change(search, { target: { value: 'planning' } });
+    await waitFor(() => {
+      expect(getRowByText(LONG_DOMAIN_NAME)).toBeVisible();
+      expect(getRowByText('Uncategorized')).not.toBeVisible();
+    });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByPlaceholderText('Search domains...')).toBeInTheDocument();
+    expect(onDomainChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    await waitFor(() => {
+      expect(getRowByText(LONG_DOMAIN_NAME)).toHaveAttribute('data-selected', 'true');
+    });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onDomainChange).toHaveBeenCalledTimes(1);
+      expect(onDomainChange).toHaveBeenCalledWith(longId);
+      expect(screen.queryByPlaceholderText('Search domains...')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps Cmd/Ctrl+Enter in the search when a row is active and blocks parent shortcuts', async () => {
+    const onDomainChange = vi.fn();
+    const onFormSubmit = vi.fn();
+    const onParentKeyDown = vi.fn();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onFormSubmit();
+        }}
+        onKeyDown={onParentKeyDown}
+      >
+        <DomainSelector domains={domains} selectedDomainId={null} onDomainChange={onDomainChange} />
+        <button type="submit">Submit</button>
+      </form>
+    );
+
+    const search = await openSelector();
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    await waitFor(() => {
+      expect(getRowByText('Uncategorized')).toHaveAttribute('data-selected', 'true');
+    });
+    onParentKeyDown.mockClear();
+
+    fireEvent.keyDown(search, { key: 'Enter', metaKey: true });
+    fireEvent.keyDown(search, { key: 'Enter', ctrlKey: true });
+
+    expect(onDomainChange).not.toHaveBeenCalled();
+    expect(onParentKeyDown).not.toHaveBeenCalled();
+    expect(onFormSubmit).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText('Search domains...')).toBeInTheDocument();
+    expect(getRowByText('Uncategorized')).toHaveAttribute('data-selected', 'true');
   });
 
   it('keeps the popup inside the host when portalled is false and in the body portal by default', async () => {
