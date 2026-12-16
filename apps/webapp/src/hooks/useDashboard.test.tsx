@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { DashboardProvider, useDashboard } from './useDashboard';
 
 import type { ViewMode } from '@/components/molecules/focus/constants';
+import { DayOfWeek } from '@/lib/constants';
 
 const navigationMocks = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -28,6 +29,43 @@ function triggerViewSwitch(pathname: string, query: string, target: ViewMode) {
   act(() => {
     result.current.handleViewModeChange(target);
   });
+}
+
+function triggerEvent(
+  pathname: string,
+  query: string,
+  action: (dashboard: ReturnType<typeof useDashboard>) => void
+) {
+  const { result } = renderDashboardAt(pathname, query);
+  act(() => {
+    action(result.current);
+  });
+}
+
+function applyHref(href: string) {
+  const url = new URL(href, 'http://localhost');
+  navigationMocks.pathname = url.pathname;
+  navigationMocks.searchParams = new URLSearchParams(url.searchParams.toString());
+}
+
+function createDashboardSession(pathname: string, query = '') {
+  const hook = renderDashboardAt(pathname, query);
+
+  const dispatch = (action: (dashboard: ReturnType<typeof useDashboard>) => void) => {
+    navigationMocks.replace.mockClear();
+    act(() => {
+      action(hook.result.current);
+    });
+    const href = navigationMocks.replace.mock.calls.at(-1)?.[0];
+    if (typeof href !== 'string') {
+      throw new Error('Expected a navigation replace call');
+    }
+    applyHref(href);
+    hook.rerender();
+    return href;
+  };
+
+  return { hook, dispatch };
 }
 
 beforeAll(() => {
@@ -152,6 +190,194 @@ describe('DashboardProvider view switches', () => {
     triggerViewSwitch('/app/weekly', '', 'weekly');
 
     expect(navigationMocks.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('DashboardProvider quarter selection', () => {
+  it('updates the week when a quarter is selected from weekly view', () => {
+    triggerEvent('/app/weekly', 'year=2026&week=24&quarter=2&day=5', (dashboard) => {
+      dashboard.handleYearQuarterChange(2025, 1);
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?year=2025&week=1', {
+      scroll: false,
+    });
+  });
+
+  it('uses the current week when the current quarter is selected in weekly view', () => {
+    triggerEvent('/app/weekly', 'year=2026&week=24', (dashboard) => {
+      dashboard.handleYearQuarterChange(2026, 4);
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?year=2026&week=51', {
+      scroll: false,
+    });
+  });
+
+  it('updates the week and day when a quarter is selected from daily view', () => {
+    triggerEvent('/app/daily', 'year=2026&week=24&day=5', (dashboard) => {
+      dashboard.handleYearQuarterChange(2025, 2);
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/daily?year=2025&week=14&day=3', {
+      scroll: false,
+    });
+  });
+
+  it('updates the quarter when a quarter is selected from quarterly view', () => {
+    triggerEvent('/app/quarterly', 'year=2026&quarter=2&week=51&day=5', (dashboard) => {
+      dashboard.handleYearQuarterChange(2025, 1);
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/quarterly?year=2025&quarter=1', {
+      scroll: false,
+    });
+  });
+
+  it('stores a complete quarter state when a quarter is selected from focused view', () => {
+    triggerEvent('/app/focused', 'year=2026&week=24&day=3', (dashboard) => {
+      dashboard.handleYearQuarterChange(2025, 2);
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/focused?year=2025&quarter=2', {
+      scroll: false,
+    });
+  });
+});
+
+describe('DashboardProvider navigation, selectors, and jump to today', () => {
+  it('navigates previous and next quarters in quarterly view', () => {
+    triggerEvent('/app/quarterly', 'year=2026&quarter=2', (dashboard) => {
+      dashboard.handlePrevious();
+    });
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/quarterly?year=2026&quarter=1', {
+      scroll: false,
+    });
+
+    triggerEvent('/app/quarterly', 'year=2026&quarter=4', (dashboard) => {
+      dashboard.handleNext();
+    });
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/quarterly?year=2027&quarter=1', {
+      scroll: false,
+    });
+  });
+
+  it('navigates weeks in weekly view and drops stale quarter params', () => {
+    triggerEvent('/app/weekly', 'year=2026&week=24&quarter=4', (dashboard) => {
+      dashboard.handleNext();
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?year=2026&week=25', {
+      scroll: false,
+    });
+  });
+
+  it('navigates days in daily view and wraps to the previous week', () => {
+    triggerEvent('/app/daily', 'year=2026&week=24&day=1', (dashboard) => {
+      dashboard.handlePrevious();
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/daily?year=2026&week=23&day=7', {
+      scroll: false,
+    });
+  });
+
+  it('applies the weekly and daily selectors with canonical params', () => {
+    triggerEvent('/app/weekly', 'year=2026&week=24&quarter=4&day=5', (dashboard) => {
+      dashboard.updateUrlParams({ year: 2025, week: 10 });
+    });
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?year=2025&week=10&day=5', {
+      scroll: false,
+    });
+
+    navigationMocks.replace.mockClear();
+    triggerEvent('/app/daily', 'year=2026&week=24&day=3', (dashboard) => {
+      dashboard.updateUrlParams({ year: 2025, week: 10, day: 4 });
+    });
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/daily?year=2025&week=10&day=4', {
+      scroll: false,
+    });
+  });
+
+  it('jumps to today from daily and weekly views in one canonical update', () => {
+    triggerEvent('/app/daily', 'year=2025&week=10&day=2&quarter=1', (dashboard) => {
+      dashboard.updateUrlParams({
+        year: 2026,
+        quarter: 4,
+        week: 51,
+        day: DayOfWeek.WEDNESDAY,
+      });
+    });
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/daily?year=2026&week=51&day=3', {
+      scroll: false,
+    });
+
+    navigationMocks.replace.mockClear();
+    triggerEvent('/app/weekly', 'year=2025&week=10&quarter=1', (dashboard) => {
+      dashboard.updateUrlParams({
+        year: 2026,
+        quarter: 4,
+        week: 51,
+        day: DayOfWeek.WEDNESDAY,
+      });
+    });
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?year=2026&week=51&day=3', {
+      scroll: false,
+    });
+  });
+
+  it('keeps a clean URL clean when toggling focus mode', () => {
+    triggerEvent('/app/weekly', '', (dashboard) => {
+      dashboard.toggleFocusMode();
+    });
+
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/app/weekly?focus-mode=true', {
+      scroll: false,
+    });
+  });
+});
+
+describe('DashboardProvider cross-view round trips', () => {
+  it('keeps the selected date in sync through a quarter selection and view switches', () => {
+    const session = createDashboardSession('/app/weekly', 'year=2026&week=24&quarter=2&day=5');
+
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('daily'))).toBe(
+      '/app/daily?year=2026&week=24&day=5'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleYearQuarterChange(2025, 2))).toBe(
+      '/app/daily?year=2025&week=14&day=3'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('weekly'))).toBe(
+      '/app/weekly?year=2025&week=14&day=3'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('quarterly'))).toBe(
+      '/app/quarterly?year=2025&quarter=2'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('daily'))).toBe(
+      '/app/daily?year=2025&week=14&day=3'
+    );
+
+    expect(session.hook.result.current.selectedYear).toBe(2025);
+    expect(session.hook.result.current.selectedQuarter).toBe(2);
+    expect(session.hook.result.current.selectedWeek).toBe(14);
+    expect(session.hook.result.current.selectedDayOfWeek).toBe(DayOfWeek.WEDNESDAY);
+  });
+
+  it('keeps quarterly navigation in sync when switching views', () => {
+    const session = createDashboardSession('/app/quarterly', 'year=2026&quarter=2');
+
+    expect(session.dispatch((dashboard) => dashboard.handleNext())).toBe(
+      '/app/quarterly?year=2026&quarter=3'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('weekly'))).toBe(
+      '/app/weekly?year=2026&week=27'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('daily'))).toBe(
+      '/app/daily?year=2026&week=27&day=3'
+    );
+    expect(session.dispatch((dashboard) => dashboard.handleViewModeChange('quarterly'))).toBe(
+      '/app/quarterly?year=2026&quarter=3'
+    );
   });
 });
 
