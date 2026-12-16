@@ -27,6 +27,7 @@ import { usePullGoals } from '@/hooks/usePullGoals';
 import { useQuarterWeekInfo } from '@/hooks/useQuarterWeekInfo';
 import { useWeek as useWeekContext, useWeekData, WeekProvider } from '@/hooks/useWeek';
 import type { DayOfWeek } from '@/lib/constants';
+import type { Quarter } from '@/lib/date/iso-week';
 import { useSession } from '@/modules/auth/useSession';
 
 /**
@@ -60,7 +61,7 @@ export interface DashboardFocusViewProps {
   /** Callback fired when navigating to the next period */
   onNext: () => void;
   /** Optional callback fired when the year or quarter changes */
-  onYearQuarterChange?: (year: number, quarter: number) => void;
+  onYearQuarterChange?: (year: number, quarter: Quarter) => void;
 }
 
 /**
@@ -116,7 +117,7 @@ export const DashboardFocusView: React.FC<DashboardFocusViewProps> = ({
   // Note: We don't use currentWeekNumber from useQuarterWeekInfo because it's memoized
   // based on year/quarter only, which means it doesn't update when crossing week boundaries.
   // Instead, we get it from useCurrentWeekInfo which properly updates at midnight.
-  useQuarterWeekInfo(selectedYear, selectedQuarter as 1 | 2 | 3 | 4);
+  useQuarterWeekInfo(selectedYear, selectedQuarter);
   const { weekday: currentDay, weekNumber: currentWeekNumber } = useCurrentWeekInfo();
 
   // State for dialogs
@@ -141,7 +142,7 @@ export const DashboardFocusView: React.FC<DashboardFocusViewProps> = ({
     dialog: quarterMoveDialog,
   } = useMoveGoalsForQuarter({
     year: selectedYear,
-    quarter: selectedQuarter as 1 | 2 | 3 | 4,
+    quarter: selectedQuarter,
   });
 
   /**
@@ -222,7 +223,7 @@ export const DashboardFocusView: React.FC<DashboardFocusViewProps> = ({
    * @internal
    */
   const handleJumpToToday = useCallback(
-    (year: number, quarter: number, weekNumber: number, dayOfWeek: DayOfWeek) => {
+    (year: number, quarter: Quarter, weekNumber: number, dayOfWeek: DayOfWeek) => {
       // Update all parameters at once to avoid race conditions
       updateUrlParams({
         year,
@@ -294,7 +295,7 @@ export const DashboardFocusView: React.FC<DashboardFocusViewProps> = ({
    * @internal
    */
   const handleQuarterSelect = useCallback(
-    (year: number, quarter: number) => {
+    (year: number, quarter: Quarter) => {
       onYearQuarterChange?.(year, quarter);
     },
     [onYearQuarterChange]

@@ -22,6 +22,7 @@ import { WeeklyGoalPageContent } from './WeeklyGoalPageContent';
 
 import { GoalProvider } from '@/contexts/GoalContext';
 import { WeekProvider } from '@/hooks/useWeek';
+import { DayOfWeek } from '@/lib/constants';
 import { buildDashboardHref } from '@/lib/dashboard/dashboardUrlParams';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/modules/auth/useSession';
@@ -103,10 +104,12 @@ export function GoalPageContent({
     ? getGoalType(goalDetails as unknown as GoalWithDetailsAndChildren)
     : null;
   const goalTitle = goalDetails?.title ?? 'Loading...';
-  const dashboardHref = buildDashboardHref('weekly', new URLSearchParams(), {
-    year,
-    week: weekNumber,
-  });
+  const dashboardHref = buildDashboardHref(
+    'weekly',
+    new URLSearchParams(),
+    { year, week: weekNumber },
+    { year, quarter, week: weekNumber, day: DayOfWeek.MONDAY }
+  );
 
   return (
     <GoalDetailsPageShell

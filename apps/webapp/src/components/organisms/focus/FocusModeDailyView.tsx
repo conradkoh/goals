@@ -14,16 +14,17 @@ import { useGoalStatus } from '@/contexts/GoalStatusContext';
 import { buildStructuredGoalMutationArgs } from '@/domain/goal-updates';
 import { useWeek, type WeekData, WeekProvider } from '@/hooks/useWeek';
 import type { DayOfWeek } from '@/lib/constants';
+import type { Quarter } from '@/lib/date/iso-week';
 
 interface FocusModeDailyViewProps {
   year: number;
-  quarter: number;
+  quarter: Quarter;
   weekNumber: number;
   weekData: WeekData;
   selectedDayOfWeek: DayOfWeek;
   onJumpToCurrent: (
     year: number,
-    quarter: number,
+    quarter: Quarter,
     weekNumber: number,
     dayOfWeek: DayOfWeek
   ) => void;

@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button';
 import { useCurrentDateInfo } from '@/hooks/useCurrentDateTime';
 import { useDashboard } from '@/hooks/useDashboard';
 import type { DayOfWeek } from '@/lib/constants';
+import type { Quarter } from '@/lib/date/iso-week';
 
 export interface JumpToCurrentButtonProps {
   /**
    * Unified callback function - will be called with current year, quarter, week and day
    * This updates all views to the current day in the current week of the current quarter
    */
-  onJumpToToday: (year: number, quarter: number, weekNumber: number, dayOfWeek: DayOfWeek) => void;
+  onJumpToToday: (year: number, quarter: Quarter, weekNumber: number, dayOfWeek: DayOfWeek) => void;
 
   /**
    * Optional CSS class name for additional styling

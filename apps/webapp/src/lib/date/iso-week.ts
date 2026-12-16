@@ -20,6 +20,39 @@ import { DateTime } from 'luxon';
  * - 53 weeks in leap years that start on Thursday or normal years that start on Wednesday
  */
 
+export type Quarter = 1 | 2 | 3 | 4;
+
+/** All quarter values in natural order. */
+export const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
+
+/** Quarter that follows each quarter, wrapping within a year. */
+export const NEXT_QUARTER: Record<Quarter, Quarter> = { 1: 2, 2: 3, 3: 4, 4: 1 };
+
+/** Quarter that precedes each quarter, wrapping within a year. */
+export const PREVIOUS_QUARTER: Record<Quarter, Quarter> = { 1: 4, 2: 1, 3: 2, 4: 3 };
+
+/** First ISO week number for each week-based quarter. */
+export const FIRST_WEEK_BY_QUARTER: Record<Quarter, number> = {
+  1: 1,
+  2: 14,
+  3: 27,
+  4: 40,
+};
+
+export function isQuarter(value: number | undefined): value is Quarter {
+  return value === 1 || value === 2 || value === 3 || value === 4;
+}
+
+/**
+ * Get the first ISO week number for a quarter.
+ *
+ * @param quarter - Quarter number (1-4)
+ * @returns First week number of the quarter
+ */
+export function getFirstWeekOfQuarter(quarter: Quarter): number {
+  return FIRST_WEEK_BY_QUARTER[quarter];
+}
+
 export interface ISOWeekInfo {
   /**
    * The ISO week number (1-53)
@@ -148,7 +181,7 @@ export function getWeeksInYear(year: number): 52 | 53 {
  * @param weekNumber - The ISO week number (1-53)
  * @returns The quarter (1-4)
  */
-export function getQuarterFromWeek(weekNumber: number): 1 | 2 | 3 | 4 {
+export function getQuarterFromWeek(weekNumber: number): Quarter {
   if (weekNumber <= 13) return 1;
   if (weekNumber <= 26) return 2;
   if (weekNumber <= 39) return 3;
@@ -167,7 +200,7 @@ export function getQuarterFromWeek(weekNumber: number): 1 | 2 | 3 | 4 {
 export function getISOWeekDateInfo(dateTime: DateTime): {
   weekYear: number;
   weekNumber: number;
-  quarter: 1 | 2 | 3 | 4;
+  quarter: Quarter;
 } {
   return {
     weekYear: dateTime.weekYear,
