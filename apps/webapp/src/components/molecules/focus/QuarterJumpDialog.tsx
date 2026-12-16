@@ -11,6 +11,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
+import { useCurrentDateInfo } from '@/hooks/useCurrentDateTime';
 import {
   NEXT_QUARTER,
   PREVIOUS_QUARTER,
@@ -65,12 +66,8 @@ export function QuarterJumpDialog({
   const [customYear, setCustomYear] = useState(selectedYear.toString());
   const [customQuarter, setCustomQuarter] = useState(selectedQuarter.toString());
 
-  // Get actual current year and quarter (not selected, but actual current date)
-  const actualCurrentYear = useMemo(() => new Date().getFullYear(), []);
-  const actualCurrentQuarter = useMemo(() => {
-    const quarter = Math.ceil((new Date().getMonth() + 1) / 3);
-    return isQuarter(quarter) ? quarter : 1;
-  }, []);
+  // Derive the current year and quarter from the ISO week date used by the dashboard.
+  const { weekYear: actualCurrentYear, weekQuarter: actualCurrentQuarter } = useCurrentDateInfo();
 
   // Reset custom input state when dialog closes
   useEffect(() => {
