@@ -65,6 +65,7 @@ async function seedDomains(sessionId: SessionId, names: string[] = DOMAIN_NAMES)
   }
 }
 
+// Fork-specific coverage for the shared adhoc domain selector (upstream has no equivalent spec).
 test.describe('Adhoc task domain selector', { tag: [TAG_DOWNSTREAM, TAG_NAV] }, () => {
   test('opens a wide searchable picker in inline adhoc creation and preserves Escape and Enter behavior', async ({
     authenticatedPage: page,
@@ -103,6 +104,13 @@ test.describe('Adhoc task domain selector', { tag: [TAG_DOWNSTREAM, TAG_NAV] }, 
     expect(popupBox.x).toBeGreaterThanOrEqual(0);
     expect(popupBox.x + popupBox.width).toBeLessThanOrEqual(320);
 
+    await page.keyboard.press('ArrowDown');
+    await search.fill('zzzz');
+    await expect(popup.getByText('No domains found.')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeVisible();
+    await expect(trigger).toContainText('Uncategorized');
+
     await search.fill('planning');
     const homeRow = popup
       .locator('[data-slot="command-item"]')
@@ -121,7 +129,15 @@ test.describe('Adhoc task domain selector', { tag: [TAG_DOWNSTREAM, TAG_NAV] }, 
     }));
     expect(longLabelMetrics.scrollWidth).toBeLessThanOrEqual(longLabelMetrics.clientWidth);
 
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeVisible();
+    await expect(trigger).toContainText('Uncategorized');
+
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+    await expect(popup).toBeVisible();
+    await expect(trigger).toContainText('Uncategorized');
+
     await page.keyboard.press('Enter');
     await expect(popup).toBeHidden();
     await expect(trigger).toContainText('Quarterly Planning');
