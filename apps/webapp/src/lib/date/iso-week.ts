@@ -20,6 +20,12 @@ import { DateTime } from 'luxon';
  * - 53 weeks in leap years that start on Thursday or normal years that start on Wednesday
  */
 
+export type Quarter = 1 | 2 | 3 | 4;
+
+export function isQuarter(value: number | undefined): value is Quarter {
+  return value === 1 || value === 2 || value === 3 || value === 4;
+}
+
 export interface ISOWeekInfo {
   /**
    * The ISO week number (1-53)
@@ -148,7 +154,7 @@ export function getWeeksInYear(year: number): 52 | 53 {
  * @param weekNumber - The ISO week number (1-53)
  * @returns The quarter (1-4)
  */
-export function getQuarterFromWeek(weekNumber: number): 1 | 2 | 3 | 4 {
+export function getQuarterFromWeek(weekNumber: number): Quarter {
   if (weekNumber <= 13) return 1;
   if (weekNumber <= 26) return 2;
   if (weekNumber <= 39) return 3;
@@ -167,7 +173,7 @@ export function getQuarterFromWeek(weekNumber: number): 1 | 2 | 3 | 4 {
 export function getISOWeekDateInfo(dateTime: DateTime): {
   weekYear: number;
   weekNumber: number;
-  quarter: 1 | 2 | 3 | 4;
+  quarter: Quarter;
 } {
   return {
     weekYear: dateTime.weekYear,

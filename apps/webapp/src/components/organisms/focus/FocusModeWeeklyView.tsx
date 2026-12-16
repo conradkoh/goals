@@ -9,13 +9,14 @@ import { JumpToCurrentButton } from '@/components/molecules/focus/JumpToCurrentB
 import { AdhocGoalsSection } from '@/components/organisms/focus/AdhocGoalsSection';
 import { type WeekData, WeekProvider } from '@/hooks/useWeek';
 import type { DayOfWeek } from '@/lib/constants';
+import type { Quarter } from '@/lib/date/iso-week';
 
 interface FocusModeWeeklyViewProps {
   weekNumber: number;
   year: number;
-  quarter: number;
+  quarter: Quarter;
   weekData: WeekData;
-  onJumpToToday: (year: number, quarter: number, weekNumber: number, dayOfWeek: DayOfWeek) => void;
+  onJumpToToday: (year: number, quarter: Quarter, weekNumber: number, dayOfWeek: DayOfWeek) => void;
 }
 
 /** Props for the inner component - excludes weekData since it uses context */

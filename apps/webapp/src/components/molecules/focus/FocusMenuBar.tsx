@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { type DayOfWeek, getDayNameShort } from '@/lib/constants';
-import { getQuarterFromWeek } from '@/lib/date/iso-week';
+import { type Quarter, getQuarterFromWeek } from '@/lib/date/iso-week';
 import { cn } from '@/lib/utils';
 
 /**
@@ -55,7 +55,7 @@ function getSearchShortcutLabel(): string {
 /** Navigation params for updating URL state atomically */
 export type NavigationParams = {
   year?: number;
-  quarter?: number;
+  quarter?: Quarter;
   week?: number;
   day?: DayOfWeek;
 };
@@ -152,22 +152,17 @@ export const FocusMenuBar = ({
   const searchShortcutLabel = useMemo(() => getSearchShortcutLabel(), []);
 
   // Handle selector changes - updates URL params atomically via onNavigate
-  const handleQuarterlyApply = (year: number, quarter: 1 | 2 | 3 | 4) => {
+  const handleQuarterlyApply = (year: number, quarter: Quarter) => {
     onNavigate?.({ year, quarter });
     setIsSelectorOpen(false);
   };
 
-  const handleWeeklyApply = (year: number, _quarter: 1 | 2 | 3 | 4, week: number) => {
+  const handleWeeklyApply = (year: number, _quarter: Quarter, week: number) => {
     onNavigate?.({ year, week });
     setIsSelectorOpen(false);
   };
 
-  const handleDailyApply = (
-    year: number,
-    _quarter: 1 | 2 | 3 | 4,
-    week: number,
-    day: DayOfWeek
-  ) => {
+  const handleDailyApply = (year: number, _quarter: Quarter, week: number, day: DayOfWeek) => {
     onNavigate?.({ year, week, day });
     setIsSelectorOpen(false);
   };
