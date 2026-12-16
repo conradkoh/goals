@@ -134,14 +134,6 @@ export function CreateAdhocGoalDialog({
   ]);
 
   /**
-   * Handles the selection of a domain from the selector.
-   * @internal
-   */
-  const handleDomainChange = useCallback((value: string | null) => {
-    setSelectedDomainId(value as Id<'domains'> | null);
-  }, []);
-
-  /**
    * Handles domain update events.
    * @internal
    */
@@ -220,11 +212,11 @@ export function CreateAdhocGoalDialog({
             <DomainSelector
               domains={domains}
               selectedDomainId={selectedDomainId}
-              onDomainChange={handleDomainChange}
+              onDomainChange={setSelectedDomainId}
               onDomainCreate={handleDomainCreate}
               onDomainUpdate={handleDomainUpdate}
               onDomainDelete={handleDomainDelete}
-              placeholder="Select domain (optional)"
+              portalled={false}
             />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3 shadow-sm">

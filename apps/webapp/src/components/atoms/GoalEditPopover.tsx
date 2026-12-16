@@ -297,8 +297,8 @@ export function GoalEditPopover({
           <label className="text-sm font-medium text-muted-foreground">Domain</label>
           <DomainSelector
             domains={domains}
-            selectedDomainId={domainId === null ? null : domainId}
-            onDomainChange={(newDomainId) => setDomainId(newDomainId as Id<'domains'> | null)}
+            selectedDomainId={domainId}
+            onDomainChange={setDomainId}
             onDomainCreate={async (name, description, color) => {
               const newDomainId = await createDomain(name, description, color);
               setDomainId(newDomainId);
@@ -310,8 +310,8 @@ export function GoalEditPopover({
             onDomainDelete={deleteDomain}
             allowCreate={true}
             allowEdit={true}
-            placeholder="Select a domain..."
             className="w-full"
+            portalled={false}
           />
         </div>
       )}

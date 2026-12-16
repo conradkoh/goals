@@ -162,11 +162,11 @@ export function AdhocGoalForm({
         <DomainSelector
           domains={domains}
           selectedDomainId={domainId}
-          onDomainChange={(value) => setDomainId(value as Id<'domains'> | null)}
+          onDomainChange={setDomainId}
           onDomainCreate={handleDomainCreate}
           onDomainUpdate={onDomainUpdate}
           onDomainDelete={onDomainDelete}
-          placeholder="Select a domain (optional)"
+          portalled={false}
         />
       </div>
 
