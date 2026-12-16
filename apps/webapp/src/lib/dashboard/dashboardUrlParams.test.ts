@@ -3,12 +3,36 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDashboardHref,
   buildDashboardViewHref,
+  buildDashboardViewSwitchHref,
   getLegacyViewModeRedirectHref,
   getViewModeFromPathname,
   isViewMode,
+  type DashboardNavigationDefaults,
 } from './dashboardUrlParams';
 
+import type { ViewMode } from '@/components/molecules/focus/constants';
 import { DayOfWeek } from '@/lib/constants';
+
+const defaults: DashboardNavigationDefaults = {
+  year: 2026,
+  quarter: 4,
+  week: 51,
+  day: DayOfWeek.WEDNESDAY,
+};
+
+function switchHref(
+  query: string,
+  sourceViewMode: ViewMode,
+  newViewMode: ViewMode,
+  navigationDefaults: DashboardNavigationDefaults = defaults
+): string {
+  return buildDashboardViewSwitchHref(
+    new URLSearchParams(query),
+    sourceViewMode,
+    newViewMode,
+    navigationDefaults
+  );
+}
 
 describe('isViewMode', () => {
   it('returns true for valid view modes', () => {
@@ -104,34 +128,223 @@ describe('buildDashboardHref', () => {
   });
 });
 
+describe('buildDashboardViewSwitchHref', () => {
+  describe('daily and weekly mapping', () => {
+    it('maps weekly to daily and fills today weekday when day is absent', () => {
+      expect(switchHref('year=2026&week=24', 'weekly', 'daily')).toBe(
+        '/app/daily?year=2026&week=24&day=3'
+      );
+    });
+
+    it('maps weekly to daily and keeps an explicit day', () => {
+      expect(switchHref('year=2026&week=24&day=5', 'weekly', 'daily')).toBe(
+        '/app/daily?year=2026&week=24&day=5'
+      );
+    });
+
+    it('maps daily to weekly and carries year, week, and explicit day', () => {
+      expect(switchHref('year=2026&week=24&day=3', 'daily', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=24&day=3'
+      );
+    });
+
+    it('maps daily to weekly without adding a fallback day', () => {
+      expect(switchHref('year=2026&week=24', 'daily', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=24'
+      );
+    });
+
+    it('maps daily to quarterly using the week-based quarter', () => {
+      expect(switchHref('year=2026&week=24&day=3', 'daily', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=2'
+      );
+    });
+
+    it('maps weekly to quarterly using the selected week over stale quarter and day', () => {
+      expect(switchHref('year=2026&week=27&quarter=2&day=3', 'weekly', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=3'
+      );
+    });
+  });
+
+  describe('quarterly mapping', () => {
+    it('maps quarterly to weekly with first week of a non-current quarter', () => {
+      expect(switchHref('year=2026&quarter=2', 'quarterly', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=14'
+      );
+    });
+
+    it('maps quarterly to weekly with today week for the current quarter', () => {
+      expect(switchHref('year=2026&quarter=4', 'quarterly', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=51'
+      );
+    });
+
+    it('does not treat the same quarter number in another year as current', () => {
+      expect(switchHref('year=2025&quarter=4', 'quarterly', 'weekly')).toBe(
+        '/app/weekly?year=2025&week=40'
+      );
+    });
+
+    it('maps quarterly to daily with first week of a non-current quarter and today weekday', () => {
+      expect(switchHref('year=2026&quarter=2', 'quarterly', 'daily')).toBe(
+        '/app/daily?year=2026&week=14&day=3'
+      );
+    });
+
+    it('maps quarterly to daily with today week for the current quarter', () => {
+      expect(switchHref('year=2026&quarter=4', 'quarterly', 'daily')).toBe(
+        '/app/daily?year=2026&week=51&day=3'
+      );
+    });
+
+    it('ignores stale week and day on a quarterly source', () => {
+      expect(switchHref('year=2026&quarter=2&week=51&day=5', 'quarterly', 'daily')).toBe(
+        '/app/daily?year=2026&week=14&day=3'
+      );
+    });
+  });
+
+  describe('focused mapping', () => {
+    it('keeps every date parameter unchanged when switching to focused', () => {
+      expect(switchHref('year=2026&quarter=2&week=24&day=3', 'daily', 'focused')).toBe(
+        '/app/focused?year=2026&quarter=2&week=24&day=3'
+      );
+    });
+
+    it('keeps partial date parameters unchanged when switching to focused', () => {
+      expect(switchHref('year=2026&quarter=2', 'quarterly', 'focused')).toBe(
+        '/app/focused?year=2026&quarter=2'
+      );
+    });
+
+    it('maps focused quarterly parameters to weekly with the quarterly rule', () => {
+      expect(switchHref('year=2026&quarter=2', 'focused', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=14'
+      );
+    });
+
+    it('maps focused weekly parameters with explicit day to weekly', () => {
+      expect(switchHref('year=2026&week=24&day=3', 'focused', 'weekly')).toBe(
+        '/app/weekly?year=2026&week=24&day=3'
+      );
+    });
+
+    it('derives quarter from the week when focused has a stale quarter', () => {
+      expect(switchHref('year=2026&week=27&quarter=2', 'focused', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=3'
+      );
+    });
+
+    it('maps focused weekly parameters to daily', () => {
+      expect(switchHref('year=2026&week=24&day=3', 'focused', 'daily')).toBe(
+        '/app/daily?year=2026&week=24&day=3'
+      );
+    });
+  });
+
+  describe('clean and partial URLs', () => {
+    it('keeps clean source URLs clean', () => {
+      expect(switchHref('', 'daily', 'weekly')).toBe('/app/weekly');
+      expect(switchHref('focus-mode=true', 'weekly', 'quarterly')).toBe('/app/quarterly');
+    });
+
+    it('completes partial weekly URLs for daily with current week and weekday', () => {
+      expect(switchHref('year=2026', 'weekly', 'daily')).toBe('/app/daily?year=2026&week=51&day=3');
+    });
+
+    it('completes partial daily URLs for weekly and keeps explicit day', () => {
+      expect(switchHref('day=5', 'daily', 'weekly')).toBe('/app/weekly?year=2026&week=51&day=5');
+    });
+
+    it('completes partial weekly URLs for quarterly with the resolved quarter', () => {
+      expect(switchHref('year=2026', 'weekly', 'quarterly')).toBe(
+        '/app/quarterly?year=2026&quarter=4'
+      );
+    });
+  });
+});
+
 describe('getLegacyViewModeRedirectHref', () => {
-  it('maps view-mode=daily to /app/daily', () => {
+  it('maps view-mode=daily with date parameters to /app/daily', () => {
     const params = new URLSearchParams('view-mode=daily&week=10');
-    expect(getLegacyViewModeRedirectHref(params)).toBe('/app/daily');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
+      '/app/daily?year=2026&week=10&day=3'
+    );
+  });
+
+  it('preserves weekly date parameters on legacy redirect', () => {
+    const params = new URLSearchParams('view-mode=weekly&year=2026&week=24');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe('/app/weekly?year=2026&week=24');
+  });
+
+  it('preserves explicit day on legacy weekly redirect', () => {
+    const params = new URLSearchParams('view-mode=weekly&year=2026&week=24&day=3');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
+      '/app/weekly?year=2026&week=24&day=3'
+    );
+  });
+
+  it('maps legacy weekly date parameters to quarterly', () => {
+    const params = new URLSearchParams('view-mode=quarterly&year=2026&week=24');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
+      '/app/quarterly?year=2026&quarter=2'
+    );
+  });
+
+  it('maps legacy daily date parameters without changing them', () => {
+    const params = new URLSearchParams('view-mode=daily&year=2026&week=24&day=3');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
+      '/app/daily?year=2026&week=24&day=3'
+    );
+  });
+
+  it('maps legacy focused date parameters without changing them', () => {
+    const params = new URLSearchParams('view-mode=focused&year=2026&week=24&day=3');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe(
+      '/app/focused?year=2026&week=24&day=3'
+    );
   });
 
   it('maps view-mode=weekly to /app/weekly', () => {
     const params = new URLSearchParams('view-mode=weekly');
-    expect(getLegacyViewModeRedirectHref(params)).toBe('/app/weekly');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe('/app/weekly');
   });
 
   it('maps view-mode=quarterly to /app/quarterly', () => {
     const params = new URLSearchParams('view-mode=quarterly');
-    expect(getLegacyViewModeRedirectHref(params)).toBe('/app/quarterly');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe('/app/quarterly');
   });
 
   it('maps view-mode=focused to /app/focused', () => {
     const params = new URLSearchParams('view-mode=focused');
-    expect(getLegacyViewModeRedirectHref(params)).toBe('/app/focused');
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBe('/app/focused');
+  });
+
+  it('never emits view-mode', () => {
+    const params = new URLSearchParams('view-mode=quarterly&year=2026&quarter=2');
+    const href = getLegacyViewModeRedirectHref(params, defaults);
+    expect(href).toBe('/app/quarterly?year=2026&quarter=2');
+    expect(href).not.toContain('view-mode');
   });
 
   it('returns null when no view-mode param', () => {
     const params = new URLSearchParams('week=10&year=2026');
-    expect(getLegacyViewModeRedirectHref(params)).toBeNull();
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBeNull();
   });
 
   it('returns null for invalid view-mode', () => {
     const params = new URLSearchParams('view-mode=invalid');
-    expect(getLegacyViewModeRedirectHref(params)).toBeNull();
+    expect(getLegacyViewModeRedirectHref(params, defaults)).toBeNull();
+  });
+
+  it('maps /app default redirect date parameters to the default view', () => {
+    const params = new URLSearchParams('year=2026&week=24');
+    expect(buildDashboardViewSwitchHref(params, 'focused', 'quarterly', defaults)).toBe(
+      '/app/quarterly?year=2026&quarter=2'
+    );
+    expect(buildDashboardViewSwitchHref(params, 'focused', 'focused', defaults)).toBe(
+      '/app/focused?year=2026&week=24'
+    );
   });
 });
