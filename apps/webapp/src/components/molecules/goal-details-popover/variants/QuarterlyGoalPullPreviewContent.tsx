@@ -19,6 +19,7 @@ import { StandardGoalPopoverContent } from './StandardGoalPopoverContent';
 
 import { GoalProvider } from '@/contexts/GoalContext';
 import { WeekProvider } from '@/hooks/useWeek';
+import { DayOfWeek } from '@/lib/constants';
 import { buildDashboardHref } from '@/lib/dashboard/dashboardUrlParams';
 import { cn } from '@/lib/utils';
 
@@ -82,10 +83,12 @@ export function QuarterlyGoalPullPreviewContent({
   }, [lastNonEmptyWeek, year, quarter]);
 
   const goalTitle = goalDetails?.title ?? 'Loading...';
-  const dashboardHref = buildDashboardHref('quarterly', new URLSearchParams(), {
-    year,
-    quarter,
-  });
+  const dashboardHref = buildDashboardHref(
+    'quarterly',
+    new URLSearchParams(),
+    { year, quarter },
+    { year, quarter, week: 1, day: DayOfWeek.MONDAY }
+  );
 
   return (
     <GoalDetailsPageShell

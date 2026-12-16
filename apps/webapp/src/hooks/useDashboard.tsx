@@ -9,14 +9,15 @@ import { useQuarterWeekInfo } from './useQuarterWeekInfo';
 
 import type { ViewMode } from '@/components/molecules/focus/constants';
 import { useDeviceScreenInfo } from '@/hooks/useDeviceScreenInfo';
-import { DayOfWeek } from '@/lib/constants';
+import type { DayOfWeek } from '@/lib/constants';
 import {
-  buildDashboardHref,
-  buildDashboardViewSwitchHref,
+  buildDashboardEventHref,
   getViewModeFromPathname,
+  resolveDashboardDate,
+  type DashboardDateEvent,
   type DashboardUrlUpdates,
 } from '@/lib/dashboard/dashboardUrlParams';
-import { getQuarterFromWeek, getWeeksInYear } from '@/lib/date/iso-week';
+import type { Quarter } from '@/lib/date/iso-week';
 
 export const useDashboard = () => {
   const val = useContext(DashboardContext);
@@ -36,14 +37,14 @@ interface DashboardContextValue {
     day: number;
     weekdayLong: string;
     weekday: DayOfWeek;
-    quarter: 1 | 2 | 3 | 4;
-    weekQuarter: 1 | 2 | 3 | 4;
+    quarter: Quarter;
+    weekQuarter: Quarter;
     weekNumber: number;
   };
   /** ISO week year for the current date (use this for week-based navigation) */
   currentYear: number;
   /** ISO week-based quarter for the current date (1-4, determined by week number) */
-  currentQuarter: 1 | 2 | 3 | 4;
+  currentQuarter: Quarter;
   currentWeekNumber: number;
   currentMonth: number;
   currentMonthName: string;
@@ -52,7 +53,7 @@ interface DashboardContextValue {
 
   // Selected values from URL (year is always ISO week year)
   selectedYear: number;
-  selectedQuarter: 1 | 2 | 3 | 4;
+  selectedQuarter: Quarter;
   selectedWeek: number;
   selectedDayOfWeek: DayOfWeek;
   viewMode: ViewMode;
@@ -61,7 +62,7 @@ interface DashboardContextValue {
   // URL update functions
   updateUrlParams: (params: DashboardUrlUpdates) => void;
   handleViewModeChange: (newViewMode: ViewMode) => void;
-  handleYearQuarterChange: (year: number, quarter: number) => void;
+  handleYearQuarterChange: (year: number, quarter: Quarter) => void;
   handlePrevious: () => void;
   handleNext: () => void;
   toggleFocusMode: () => void;
@@ -87,65 +88,10 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
   const currentDayOfMonth = currentDate.day;
   const currentDayName = currentDate.weekdayLong;
 
-  const yearParam = searchParams.get('year');
-  const quarterParam = searchParams.get('quarter');
-  const weekFromUrl = searchParams.get('week');
-  const dayFromUrl = searchParams.get('day');
-
-  // Single year parameter - always represents ISO week year
-  const selectedYear = yearParam ? Number.parseInt(yearParam) : currentYear;
-
   // Get view mode from pathname or use default based on screen size
   const defaultViewMode: ViewMode = isMobile ? 'focused' : 'quarterly';
   const pathViewMode = getViewModeFromPathname(pathname);
   const viewMode = pathViewMode ?? defaultViewMode;
-
-  // Get selected week from URL or use current week
-  const selectedWeek = weekFromUrl ? Number.parseInt(weekFromUrl) : currentDate.weekNumber;
-
-  // Weekly and daily views resolve their quarter from the selected week so the
-  // week's goals and labels use the week-based quarter.
-  const selectedQuarter: 1 | 2 | 3 | 4 =
-    viewMode === 'weekly' || viewMode === 'daily'
-      ? getQuarterFromWeek(selectedWeek)
-      : quarterParam
-        ? (Number.parseInt(quarterParam) as 1 | 2 | 3 | 4)
-        : currentQuarter;
-
-  // Get quarter week info
-  const { currentWeekNumber, startWeek, endWeek } = useQuarterWeekInfo(
-    selectedYear,
-    selectedQuarter
-  );
-
-  // Get day from URL or use current day
-  const selectedDayOfWeek = dayFromUrl
-    ? (Number.parseInt(dayFromUrl) as DayOfWeek)
-    : (currentDate.weekday as DayOfWeek);
-
-  // Calculate navigation bounds for quarterly view
-  // For weekly/daily views, we don't limit bounds - users can navigate freely across years
-  const isAtMinBound =
-    viewMode === 'quarterly'
-      ? selectedWeek === startWeek
-      : viewMode === 'daily'
-        ? false // No bounds in daily view - can navigate freely
-        : false; // No bounds in weekly view - can navigate freely
-  const isAtMaxBound =
-    viewMode === 'quarterly'
-      ? selectedWeek === endWeek
-      : viewMode === 'daily'
-        ? false // No bounds in daily view - can navigate freely
-        : false; // No bounds in weekly view - can navigate freely
-
-  // Update URL helper function
-  const updateUrlParams = useCallback(
-    (params: DashboardUrlUpdates) => {
-      const href = buildDashboardHref(viewMode, searchParams, params);
-      router.replace(href, { scroll: false });
-    },
-    [router, searchParams, viewMode]
-  );
 
   const navigationDefaults = useMemo(
     () => ({
@@ -157,13 +103,42 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
     [currentYear, currentQuarter, currentDate.weekNumber, currentDate.weekday]
   );
 
+  // Resolve every selected value from the single canonical date state.
+  const dateResolution = useMemo(
+    () => resolveDashboardDate(searchParams, viewMode, navigationDefaults),
+    [searchParams, viewMode, navigationDefaults]
+  );
+  const selectedYear = dateResolution.state.year;
+  const selectedQuarter = dateResolution.state.quarter;
+  const selectedWeek = dateResolution.state.week;
+  const selectedDayOfWeek = dateResolution.state.day;
+
+  // Get quarter week info
+  const { currentWeekNumber } = useQuarterWeekInfo(selectedYear, selectedQuarter);
+
+  // Single navigation path for every date event.
+  const navigateDateEvent = useCallback(
+    (event: DashboardDateEvent) => {
+      const href = buildDashboardEventHref(searchParams, viewMode, event, navigationDefaults);
+      router.replace(href, { scroll: false });
+    },
+    [router, searchParams, viewMode, navigationDefaults]
+  );
+
+  const updateUrlParams = useCallback(
+    (params: DashboardUrlUpdates) => {
+      navigateDateEvent({ type: 'update-params', updates: params });
+    },
+    [navigateDateEvent]
+  );
+
   // Handle view mode changes — carry the shared desired date across views
   const handleViewModeChange = useCallback(
     (newViewMode: ViewMode) => {
-      const href = buildDashboardViewSwitchHref(
+      const href = buildDashboardEventHref(
         searchParams,
         viewMode,
-        newViewMode,
+        { type: 'view-mode', viewMode: newViewMode },
         navigationDefaults
       );
       const query = searchParams.toString();
@@ -177,136 +152,31 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
     [router, searchParams, viewMode, pathname, navigationDefaults]
   );
 
-  // Handle year and quarter changes
+  // Handle year and quarter changes from the quarter jump dialog and selector.
   const handleYearQuarterChange = useCallback(
-    (year: number, quarter: number) => {
-      updateUrlParams({ year, quarter });
+    (year: number, quarter: Quarter) => {
+      navigateDateEvent({ type: 'select-quarter', year, quarter });
     },
-    [updateUrlParams]
+    [navigateDateEvent]
   );
 
   // Handle previous navigation
   const handlePrevious = useCallback(() => {
-    if (isAtMinBound) return;
-
-    if (viewMode === 'quarterly') {
-      // Navigate to previous quarter
-      if (selectedQuarter === 1) {
-        updateUrlParams({ year: selectedYear - 1, quarter: 4 });
-      } else {
-        updateUrlParams({ quarter: selectedQuarter - 1 });
-      }
-      return;
-    }
-
-    if (viewMode === 'weekly') {
-      // Check if we need to go to previous year
-      if (selectedWeek === 1) {
-        const prevYear = selectedYear - 1;
-        const weeksInPrevYear = getWeeksInYear(prevYear);
-        updateUrlParams({ week: weeksInPrevYear, year: prevYear });
-      } else {
-        updateUrlParams({ week: selectedWeek - 1 });
-      }
-      return;
-    }
-
-    if (viewMode === 'daily') {
-      if (selectedDayOfWeek === DayOfWeek.MONDAY) {
-        // If we're on Monday, go to previous week's Sunday
-        if (selectedWeek === 1) {
-          const prevYear = selectedYear - 1;
-          const weeksInPrevYear = getWeeksInYear(prevYear);
-          updateUrlParams({
-            week: weeksInPrevYear,
-            year: prevYear,
-            day: DayOfWeek.SUNDAY,
-          });
-        } else {
-          updateUrlParams({
-            week: selectedWeek - 1,
-            day: DayOfWeek.SUNDAY,
-          });
-        }
-      } else {
-        // Otherwise just go to previous day
-        updateUrlParams({
-          day: (selectedDayOfWeek - 1) as DayOfWeek,
-        });
-      }
-    }
-  }, [
-    isAtMinBound,
-    viewMode,
-    selectedYear,
-    selectedQuarter,
-    selectedWeek,
-    selectedDayOfWeek,
-    updateUrlParams,
-  ]);
+    navigateDateEvent({ type: 'previous' });
+  }, [navigateDateEvent]);
 
   // Handle next navigation
   const handleNext = useCallback(() => {
-    if (isAtMaxBound) return;
-
-    const weeksInCurrentYear = getWeeksInYear(selectedYear);
-
-    if (viewMode === 'quarterly') {
-      // Navigate to next quarter
-      if (selectedQuarter === 4) {
-        updateUrlParams({ year: selectedYear + 1, quarter: 1 });
-      } else {
-        updateUrlParams({ quarter: selectedQuarter + 1 });
-      }
-      return;
-    }
-
-    if (viewMode === 'weekly') {
-      // Check if we need to go to next year
-      if (selectedWeek >= weeksInCurrentYear) {
-        updateUrlParams({ week: 1, year: selectedYear + 1 });
-      } else {
-        updateUrlParams({ week: selectedWeek + 1 });
-      }
-      return;
-    }
-
-    if (viewMode === 'daily') {
-      if (selectedDayOfWeek === DayOfWeek.SUNDAY) {
-        // If we're on Sunday, go to next week's Monday
-        if (selectedWeek >= weeksInCurrentYear) {
-          updateUrlParams({
-            week: 1,
-            year: selectedYear + 1,
-            day: DayOfWeek.MONDAY,
-          });
-        } else {
-          updateUrlParams({
-            week: selectedWeek + 1,
-            day: DayOfWeek.MONDAY,
-          });
-        }
-      } else {
-        // Otherwise just go to next day
-        updateUrlParams({
-          day: (selectedDayOfWeek + 1) as DayOfWeek,
-        });
-      }
-    }
-  }, [
-    isAtMaxBound,
-    viewMode,
-    selectedYear,
-    selectedQuarter,
-    selectedWeek,
-    selectedDayOfWeek,
-    updateUrlParams,
-  ]);
+    navigateDateEvent({ type: 'next' });
+  }, [navigateDateEvent]);
 
   // Handle toggle focus mode
   const toggleFocusMode = useCallback(() => {
-    updateUrlParams({ focusMode: !(searchParams.get('focus-mode') === 'true') });
-  }, [updateUrlParams, searchParams]);
+    navigateDateEvent({
+      type: 'focus-mode',
+      enabled: !(searchParams.get('focus-mode') === 'true'),
+    });
+  }, [navigateDateEvent, searchParams]);
 
   const value = useMemo(
     () => ({
