@@ -12,7 +12,7 @@ import { useDeviceScreenInfo } from '@/hooks/useDeviceScreenInfo';
 import { DayOfWeek } from '@/lib/constants';
 import {
   buildDashboardHref,
-  buildDashboardViewHref,
+  buildDashboardViewSwitchHref,
   getViewModeFromPathname,
   type DashboardUrlUpdates,
 } from '@/lib/dashboard/dashboardUrlParams';
@@ -141,16 +141,34 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
     [router, searchParams, viewMode]
   );
 
-  // Handle view mode changes — always land on a clean path (no query string)
+  const navigationDefaults = useMemo(
+    () => ({
+      year: currentYear,
+      quarter: currentQuarter,
+      week: currentDate.weekNumber,
+      day: currentDate.weekday as DayOfWeek,
+    }),
+    [currentYear, currentQuarter, currentDate.weekNumber, currentDate.weekday]
+  );
+
+  // Handle view mode changes — carry the shared desired date across views
   const handleViewModeChange = useCallback(
     (newViewMode: ViewMode) => {
-      if (newViewMode === viewMode && pathViewMode != null && searchParams.toString() === '') {
+      const href = buildDashboardViewSwitchHref(
+        searchParams,
+        viewMode,
+        newViewMode,
+        navigationDefaults
+      );
+      const query = searchParams.toString();
+      const currentHref = query ? `${pathname}?${query}` : pathname;
+      if (href === currentHref) {
         return;
       }
 
-      router.replace(buildDashboardViewHref(newViewMode), { scroll: false });
+      router.replace(href, { scroll: false });
     },
-    [router, searchParams, viewMode, pathViewMode]
+    [router, searchParams, viewMode, pathname, navigationDefaults]
   );
 
   // Handle year and quarter changes
