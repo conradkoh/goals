@@ -152,7 +152,7 @@ export const DashboardProvider = ({ children }: { children: React.ReactNode }) =
       year: currentYear,
       quarter: currentQuarter,
       week: currentDate.weekNumber,
-      day: currentDate.weekday as DayOfWeek,
+      day: currentDate.weekday,
     }),
     [currentYear, currentQuarter, currentDate.weekNumber, currentDate.weekday]
   );

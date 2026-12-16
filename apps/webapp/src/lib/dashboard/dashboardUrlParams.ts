@@ -1,10 +1,12 @@
 import type { ViewMode } from '@/components/molecules/focus/constants';
-import type { DayOfWeek } from '@/lib/constants';
+import { DayOfWeek } from '@/lib/constants';
 import { getQuarterFromWeek } from '@/lib/date/iso-week';
+
+type Quarter = 1 | 2 | 3 | 4;
 
 const VIEW_MODES: readonly ViewMode[] = ['daily', 'weekly', 'quarterly', 'focused'];
 const DATE_PARAM_KEYS = ['year', 'quarter', 'week', 'day'] as const;
-const FIRST_WEEK_BY_QUARTER: Record<1 | 2 | 3 | 4, number> = {
+const FIRST_WEEK_BY_QUARTER: Record<Quarter, number> = {
   1: 1,
   2: 14,
   3: 27,
@@ -13,7 +15,7 @@ const FIRST_WEEK_BY_QUARTER: Record<1 | 2 | 3 | 4, number> = {
 
 export interface DashboardNavigationDefaults {
   year: number;
-  quarter: 1 | 2 | 3 | 4;
+  quarter: Quarter;
   week: number;
   day: DayOfWeek;
 }
@@ -28,7 +30,7 @@ export interface DashboardUrlUpdates {
 
 type DashboardDateState =
   | { kind: 'weeks'; year: number; week: number; explicitDay?: DayOfWeek }
-  | { kind: 'quarter'; year: number; quarter: 1 | 2 | 3 | 4 };
+  | { kind: 'quarter'; year: number; quarter: Quarter };
 
 export function isViewMode(value: string): value is ViewMode {
   return (VIEW_MODES as readonly string[]).includes(value);
@@ -70,22 +72,22 @@ function parsePositiveInt(value: string | null): number | undefined {
   return parsed;
 }
 
-function parseQuarter(value: string | null): 1 | 2 | 3 | 4 | undefined {
-  const parsed = parsePositiveInt(value);
-  if (parsed === undefined || parsed > 4) {
-    return undefined;
-  }
+function isQuarter(value: number | undefined): value is Quarter {
+  return value === 1 || value === 2 || value === 3 || value === 4;
+}
 
-  return parsed as 1 | 2 | 3 | 4;
+function parseQuarter(value: string | null): Quarter | undefined {
+  const parsed = parsePositiveInt(value);
+  return isQuarter(parsed) ? parsed : undefined;
+}
+
+function isDayOfWeek(value: number | undefined): value is DayOfWeek {
+  return value !== undefined && value >= DayOfWeek.MONDAY && value <= DayOfWeek.SUNDAY;
 }
 
 function parseDay(value: string | null): DayOfWeek | undefined {
   const parsed = parsePositiveInt(value);
-  if (parsed === undefined || parsed > 7) {
-    return undefined;
-  }
-
-  return parsed as DayOfWeek;
+  return isDayOfWeek(parsed) ? parsed : undefined;
 }
 
 function hasDashboardDateParams(searchParams: URLSearchParams): boolean {
@@ -97,7 +99,7 @@ interface ParsedDateParams {
   week: number;
   hasWeek: boolean;
   day?: DayOfWeek;
-  quarter?: 1 | 2 | 3 | 4;
+  quarter?: Quarter;
 }
 
 function parseDateParams(
@@ -126,10 +128,14 @@ function resolveDateState(
     return { kind: 'quarter', year: parsed.year, quarter: parsed.quarter ?? defaults.quarter };
   }
 
-  const inferQuarter =
-    sourceViewMode === 'focused' && parsed.quarter !== undefined && !parsed.hasWeek;
-  if (inferQuarter && parsed.day === undefined) {
-    return { kind: 'quarter', year: parsed.year, quarter: parsed.quarter as 1 | 2 | 3 | 4 };
+  const quarter = parsed.quarter;
+  if (
+    sourceViewMode === 'focused' &&
+    quarter !== undefined &&
+    !parsed.hasWeek &&
+    parsed.day === undefined
+  ) {
+    return { kind: 'quarter', year: parsed.year, quarter };
   }
 
   return { kind: 'weeks', year: parsed.year, week: parsed.week, explicitDay: parsed.day };
@@ -137,7 +143,7 @@ function resolveDateState(
 
 function resolveWeekFromQuarter(
   year: number,
-  quarter: 1 | 2 | 3 | 4,
+  quarter: Quarter,
   defaults: DashboardNavigationDefaults
 ): number {
   if (year === defaults.year && quarter === defaults.quarter) {
@@ -234,6 +240,8 @@ export function getLegacyViewModeRedirectHref(
 ): string | null {
   const raw = searchParams.get('view-mode');
   if (raw != null && isViewMode(raw)) {
+    // Legacy URLs can carry stale target-view parameters, so infer the date
+    // state from the preserved parameters like focused view does.
     return buildDashboardViewSwitchHref(searchParams, 'focused', raw, defaults);
   }
   return null;
